@@ -38,6 +38,20 @@ const apiPath = (path) => {
   if (selectedRun()) url.searchParams.set('run', selectedRun())
   return url.pathname + url.search
 }
+/**
+ * Comparison URLs come from the server's JSON. Only same-origin http(s) paths may reach an image
+ * `src`, so a tampered response cannot point the page at javascript:, data: or foreign URLs.
+ */
+const safeImageUrl = (value) => {
+  if (typeof value !== 'string' || !value) return ''
+  try {
+    const url = new URL(value, location.origin)
+    if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) return ''
+    return url.pathname + url.search
+  } catch {
+    return ''
+  }
+}
 const $ = (s) => document.querySelector(s)
 const el = (tag, cls, text) => {
   const e = document.createElement(tag)
@@ -1011,7 +1025,7 @@ function renderGroups(main, visible) {
   list.forEach((g) => {
     const card = el('article', 'group')
     const first = g.tiles[0]
-    const diffUrl = state.comparison[first.id]?.diffUrl
+    const diffUrl = safeImageUrl(state.comparison[first.id]?.diffUrl)
     const thumb = el('div', 'group-thumb')
     if (diffUrl) {
       const img = el('img')
@@ -1440,7 +1454,7 @@ function blink(on) {
   const img = $('#viewer-image')
   if (on && !img.dataset.blink) {
     img.dataset.blink = img.getAttribute('src')
-    img.src = comparison.baselineUrl
+    img.src = safeImageUrl(comparison.baselineUrl)
     $('#current-caption').textContent = 'Baseline · release B for current'
   } else if (!on && img.dataset.blink) {
     img.setAttribute('src', img.dataset.blink)
@@ -1530,7 +1544,7 @@ function updateViewer() {
   const noDiff = view === 'diff' && !comparison.diffUrl
   $('#viewer-diff-missing').hidden = !noDiff
   $('#overlay-image').hidden = view !== 'overlay'
-  $('#overlay-image').src = view === 'overlay' ? comparison.baselineUrl : ''
+  $('#overlay-image').src = view === 'overlay' ? safeImageUrl(comparison.baselineUrl) : ''
   $('#blend-control').hidden = view !== 'overlay'
   const changes = $('#change-region')
   changes.replaceChildren(new Option('Choose a change', ''))
@@ -1563,7 +1577,7 @@ function updateViewer() {
   }
   $('#baseline-pane').hidden = view !== 'split'
   $('.viewer-pair').classList.toggle('split', view === 'split')
-  $('#baseline-image').src = view === 'split' ? comparison.baselineUrl : ''
+  $('#baseline-image').src = view === 'split' ? safeImageUrl(comparison.baselineUrl) : ''
   $('#baseline-image').alt = `Baseline for ${tile.route}, ${tile.state}`
   $('#current-caption').textContent =
     view === 'baseline'
@@ -1626,9 +1640,9 @@ function updateViewer() {
   else
     img.src =
       view === 'baseline'
-        ? comparison.baselineUrl
+        ? safeImageUrl(comparison.baselineUrl)
         : view === 'diff'
-          ? comparison.diffUrl
+          ? safeImageUrl(comparison.diffUrl)
           : apiPath(`/img/${encodeURIComponent(tile.file)}`)
   $('#viewer-download').href = img.getAttribute('src') || ''
   $('#viewer-download').download = tile.file
