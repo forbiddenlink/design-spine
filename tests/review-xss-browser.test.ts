@@ -106,8 +106,8 @@ it('treats tampered comparison URLs and markup in tile names as inert text', asy
       )
       for (const src of sources) {
         expect(src).not.toContain('evil.test')
-        expect(src.startsWith('javascript:')).toBe(false)
-        expect(src.startsWith('data:')).toBe(false)
+        // Only plain same-origin paths (or an empty src) may ever be present.
+        expect(src === '' || /^\/[\w.~%/-]+(\?[\w.~%=&-]*)?$/.test(src)).toBe(true)
       }
       expect(await page.evaluate(() => (window as { __xss?: number }).__xss)).toBeUndefined()
       await page.unroute('**/api/comparison*')

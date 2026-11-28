@@ -47,7 +47,9 @@ const safeImageUrl = (value) => {
   try {
     const url = new URL(value, location.origin)
     if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) return ''
-    return url.pathname + url.search
+    const path = url.pathname + url.search
+    // Server image paths are plain slash-separated names with an optional query string.
+    return /^\/[\w.~%/-]+(\?[\w.~%=&-]*)?$/.test(path) ? path : ''
   } catch {
     return ''
   }
@@ -1544,7 +1546,8 @@ function updateViewer() {
   const noDiff = view === 'diff' && !comparison.diffUrl
   $('#viewer-diff-missing').hidden = !noDiff
   $('#overlay-image').hidden = view !== 'overlay'
-  $('#overlay-image').src = view === 'overlay' ? safeImageUrl(comparison.baselineUrl) : ''
+  const overlaySrc = view === 'overlay' ? safeImageUrl(comparison.baselineUrl) : ''
+  $('#overlay-image').setAttribute('src', overlaySrc)
   $('#blend-control').hidden = view !== 'overlay'
   const changes = $('#change-region')
   changes.replaceChildren(new Option('Choose a change', ''))
@@ -1577,7 +1580,8 @@ function updateViewer() {
   }
   $('#baseline-pane').hidden = view !== 'split'
   $('.viewer-pair').classList.toggle('split', view === 'split')
-  $('#baseline-image').src = view === 'split' ? safeImageUrl(comparison.baselineUrl) : ''
+  const splitSrc = view === 'split' ? safeImageUrl(comparison.baselineUrl) : ''
+  $('#baseline-image').setAttribute('src', splitSrc)
   $('#baseline-image').alt = `Baseline for ${tile.route}, ${tile.state}`
   $('#current-caption').textContent =
     view === 'baseline'
