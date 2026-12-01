@@ -12,12 +12,12 @@ colors:
     light: { bg: "#f4f4ef", surface: "#ffffff", ok: "#25633f", bad: "#b3261e", warn: "#785411", focus: "#b94713" }
     dark:  { bg: "#171b18", surface: "#202620", ok: "#8fdaac", bad: "#ffaaa4", warn: "#ead08a", focus: "#ffac7c" }
 typography:
-  family: "Archivo variable (weight 100-900, width 62-125%), self-hosted"
+  family: "Site: Sora variable (weight 100-800), self-hosted. Review app: Archivo variable, embedded in the binary."
   notes: "Caveat Brush, site only, for pencil notes"
   mono: "ui-monospace, SFMono-Regular, Menlo, Consolas"
-  display: { weight: 900, width: "62%", line-height: 0.88-0.92 }
-  section: { weight: 850, width: "70%" }
-  brand: { weight: 800, width: "75%" }
+  display: { weight: 800, tracking: "-0.045em", line-height: 1 }
+  section: { weight: 700, tracking: "-0.04em" }
+  brand: { weight: 700, tracking: "-0.03em" }
   frame-label: { weight: 600, size: 10-11px, width: "70%", tracking: 0.08em, case: upper }
 rounded: { default: 4px, frame: 0 }
 spacing: { measure: 66ch }
@@ -59,13 +59,14 @@ else.
 
 ## Typography
 
-One family, Archivo, used across its width axis instead of pairing typefaces.
+The site sets everything in Sora (OFL, self-hosted) with Caveat Brush for pencil notes. Archivo
+stays in the review app only, because the site no longer shares it with link-bio.
 
-- Display and h1: weight 900 at width 62%, tight leading.
+- Display and h1 (site): Sora 800, -0.045em tracking, leading 1.0.
 - Numerals in stat rows: weight 850 at width 70%, tabular figures.
-- Frame labels (viewport, theme, status above a thumbnail): weight 600, 10-11px, width 70%,
-  uppercase, 0.08em tracking. This is the edge printing on the film.
-- Body: Archivo 400. The site uses 17px; the review app uses 14px for density.
+- Frame labels (viewport, theme, status above a thumbnail): weight 600, 10-11px, uppercase,
+  0.1em tracking. This is the edge printing on the film.
+- Body: Sora 400 on the site, Archivo 400 in the review app. The site uses 16px; the review app uses 14px for density.
 - Mono for routes, run ids, keyboard hints and code.
 
 ## Layout
@@ -89,6 +90,9 @@ inspector dialog uses a scrim, not a shadow.
 
 - **Film-strip header (review app):** `film` background, white brand, `edge` label, one
   `edge` primary button, sprocket row along the bottom.
+- **Site film strips:** the working "Try a review" example is itself a film strip under the
+  headline, so the product is on screen in the first view. The site header stays a plain logo
+  and text nav.
 - **Framed thumbnail:** a 6px `film` border around the screenshot, no radius.
 - **Tile:** surface card, frame label row, framed thumbnail, status. Approved adds a 4px `ok`
   top rule; rejected adds a 4px `pencil` top rule.

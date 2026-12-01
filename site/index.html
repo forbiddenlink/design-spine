@@ -8,7 +8,7 @@
 <meta property="og:title" content="Design Spine">
 <meta property="og:description" content="Every route, every state, every width, every theme. One contact sheet. Runs on your machine.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://raw.githubusercontent.com/forbiddenlink/design-spine/main/site/og.png">
+<meta property="og:image" content="https://design-spine.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Design Spine contact sheet: eight captured screens, one circled as approved and one crossed out.">
@@ -16,10 +16,10 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23b94713%22%20d%3D%22M3%202h5v28H3z%22%2F%3E%3Cpath%20fill%3D%22%2320231f%22%20d%3D%22M12%202h17v7H12zm0%2011h17v7H12zm0%2011h17v7H12z%22%2F%3E%3C%2Fsvg%3E">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Design Spine","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Screenshots every route of a Next.js app in every state, width and theme, flags what broke, and gives you one contact sheet to approve. Runs locally.","license":"https://opensource.org/license/mit","codeRepository":"https://github.com/forbiddenlink/design-spine","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Elizabeth Stein"}}</script>
-<link rel="preload" href="fonts/archivo-latin-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Self-hosted (SIL OFL 1.1, see fonts/): a page about keeping screenshots local should not call a font CDN. */
-@font-face { font-family: Archivo; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%; src: url(fonts/archivo-latin-wdth.woff2) format('woff2-variations'), url(fonts/archivo-latin-wdth.woff2) format('woff2'); }
+@font-face { font-family: Sora; font-style: normal; font-display: swap; font-weight: 100 800; src: url(fonts/sora-latin.woff2) format('woff2'); }
 @font-face { font-family: 'Caveat Brush'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/caveat-brush-latin.woff2) format('woff2'); }
 :root {
   --paper: #ffffff; --film: #0a0a0a; --ink: #141414; --grey: #63635e; --rule: #e3e3de;
@@ -32,24 +32,24 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 Archivo, system-ui, sans-serif; font-variation-settings: "wdth" 100; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.62 Sora, system-ui, sans-serif; }
 a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 nav.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; gap: 16px; }
-.mark { display: flex; align-items: center; gap: 10px; font-weight: 800; font-variation-settings: "wdth" 75; font-size: 20px; letter-spacing: -.01em; text-decoration: none; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.03em; text-decoration: none; min-height: 24px; }
 .mark svg { flex: none; }
-nav.top .links { display: flex; gap: 22px; font-size: 15px; }
-nav.top .links a { text-decoration: none; }
+nav.top .links { display: flex; gap: 6px; font-size: 14px; }
+nav.top .links a { text-decoration: none; padding: 8px 8px; min-height: 24px; }
 nav.top .links a:hover { text-decoration: underline; }
 
-.hero h1 { font-weight: 900; font-variation-settings: "wdth" 62; font-size: clamp(56px, 10.5vw, 148px); line-height: .88; letter-spacing: -.005em; word-spacing: .1em; margin: 28px 0 0; max-width: 12ch; }
-.hero .lede { max-width: 46ch; font-size: clamp(18px, 2vw, 21px); margin: 26px 0 0; color: var(--ink); }
+.hero h1 { font-weight: 800; font-size: clamp(38px, 6.6vw, 92px); line-height: 1; letter-spacing: -.045em; margin: 22px 0 0; max-width: 15ch; }
+.hero .lede { max-width: 46ch; font-size: clamp(16px, 1.5vw, 18px); margin: 22px 0 0; color: var(--ink); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 30px 0 0; }
 .cmd { font: 500 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--film); color: #fff; padding: 15px 18px; border-radius: 4px; display: inline-flex; gap: 14px; align-items: center; }
-.cmd button { all: unset; cursor: pointer; color: var(--edge); font: inherit; }
+.cmd button { all: unset; cursor: pointer; color: var(--edge); font: inherit; padding: 8px 4px; }
 .cmd button:focus-visible { outline: 2px solid var(--edge); outline-offset: 4px; }
-.btn { display: inline-block; padding: 14px 18px; border: 2px solid var(--ink); border-radius: 4px; font-weight: 700; text-decoration: none; }
+.btn { display: inline-block; padding: 14px 18px; border: 2px solid var(--ink); border-radius: 4px; font-weight: 600; text-decoration: none; }
 .btn:hover { background: var(--ink); color: var(--paper); }
 
 /* The contact sheet */
@@ -60,7 +60,7 @@ nav.top .links a:hover { text-decoration: underline; }
 .frames { display: grid; grid-template-columns: .5fr .5fr 1fr 1fr; gap: 10px; align-items: start; }
 .frame { position: relative; margin: 0; }
 .frame img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: cover; object-position: top; background: #222; }
-.frame figcaption { color: var(--edge); font: 600 10px/1 Archivo, sans-serif; font-variation-settings: "wdth" 70; letter-spacing: .08em; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frame figcaption { color: var(--edge); font: 600 9px/1 Sora, sans-serif; letter-spacing: .1em; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .frame.flag img { outline: 2px solid var(--pencil); outline-offset: 2px; }
 .pencil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .pencil path { fill: none; stroke: #d42a20; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
@@ -75,13 +75,13 @@ nav.top .links a:hover { text-decoration: underline; }
 .sheet-caption { color: var(--grey); font-size: 14px; margin: 4px 0 0; max-width: var(--measure); }
 
 section.block { padding: 96px 0 0; }
-section.block h2 { font-weight: 850; font-variation-settings: "wdth" 70; font-size: clamp(34px, 5vw, 56px); line-height: .95; letter-spacing: -.01em; margin: 0 0 22px; max-width: 18ch; }
+section.block h2 { font-weight: 700; font-size: clamp(28px, 4vw, 46px); line-height: 1.08; letter-spacing: -.04em; margin: 0 0 22px; max-width: 20ch; }
 .prose { max-width: var(--measure); }
 .prose p { margin: 0 0 16px; }
 
 ol.steps { list-style: none; margin: 34px 0 0; padding: 0; border-top: 2px solid var(--ink); }
 ol.steps li { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--rule); align-items: baseline; counter-increment: step; }
-ol.steps li::before { content: counter(step); font-weight: 900; font-variation-settings: "wdth" 62; font-size: 34px; line-height: 1; }
+ol.steps li::before { content: counter(step); font-weight: 800; font-size: 30px; line-height: 1; letter-spacing: -.04em; }
 ol.steps b { display: block; font-size: 19px; margin-bottom: 4px; }
 ol.steps p { margin: 0; color: var(--grey); }
 ol.steps code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 10px 12px; display: block; border-radius: 3px; overflow-x: auto; white-space: pre; }
@@ -103,12 +103,12 @@ tbody td:nth-child(2) { font-weight: 700; }
 .cmds .c { color: var(--grey); }
 .install { margin: 96px 0 0; background: var(--film); color: #fff; padding: 56px 24px; }
 .install .inner { max-width: 1240px; margin: 0 auto; }
-.install h2 { font-weight: 900; font-variation-settings: "wdth" 62; font-size: clamp(40px, 7vw, 88px); line-height: .9; margin: 0 0 24px; }
+.install h2 { font-weight: 800; font-size: clamp(34px, 6vw, 72px); line-height: 1; letter-spacing: -.045em; margin: 0 0 24px; }
 .install pre { font: 15px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; margin: 0; overflow-x: auto; }
 .install pre .c { color: #8d8d86; }
 .install p { color: #c9c9c2; max-width: var(--measure); }
 .install a { color: var(--edge); }
-footer { padding: 28px 0 40px; color: var(--grey); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
 @media (max-width: 760px) {
   nav.top .links a:not(.gh) { display: none; }
@@ -155,6 +155,31 @@ footer { padding: 28px 0 40px; color: var(--grey); font-size: 14px; display: fle
     </div>
     </div>
     </div>
+  <section class="demo" id="try" aria-labelledby="demo-title" data-view="current">
+    <div class="demo-heading"><h2 id="demo-title">Try a review</h2><span>/checkout · 390px</span></div>
+    <p>A banner hides the action. Compare the screens, then mark the frame. This example saves nothing. In the real app the note is pinned to a spot on the screenshot, and approving a screen with findings needs a written reason.</p>
+    <div class="demo-modes" role="group" aria-label="Example comparison">
+      <button type="button" data-demo-view="current" aria-pressed="true" disabled>Current</button>
+      <button type="button" data-demo-view="baseline" aria-pressed="false" disabled>Baseline</button>
+      <button type="button" data-demo-view="difference" aria-pressed="false" disabled>Difference</button>
+    </div>
+    <div class="demo-canvas" role="img" aria-label="Example mobile checkout. A consent banner covers the Continue button.">
+      <div class="demo-film">
+        <div class="demo-screen"><span class="demo-screen-label">YOUR ORDER</span><strong>Ready to continue?</strong><div class="demo-item"><span>Starter plan</span><b>$12</b></div><div class="demo-action">Continue</div><div class="demo-obstruction">Cookie preferences<br><small>This banner covers the action.</small></div></div>
+        <svg class="demo-pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="demo-circle" d="M50 3 C 6 4, -3 94, 48 97 C 99 100, 105 12, 62 4 C 46 1, 30 8, 24 16"/><path class="demo-cross" d="M8 8 L 92 92 M 92 8 L 8 92"/></svg>
+        <span class="demo-hand" hidden></span>
+      </div>
+      <span class="demo-frame-caption">/CHECKOUT · 390 · LIGHT · 1</span>
+      <span class="demo-callout" hidden>Banner covers the action.</span>
+    </div>
+    <form id="demo-review">
+      <label for="demo-note">Review note</label>
+      <textarea id="demo-note" rows="2" maxlength="240" placeholder="What needs to change?"></textarea>
+      <div class="demo-actions"><button type="button" id="demo-approve" disabled>Approve example</button><button type="submit" disabled>Reject example</button><button type="button" id="demo-reset" disabled>Reset example</button></div>
+    </form>
+    <p class="demo-status" role="status">Pending · example only, nothing is saved.</p>
+    <noscript>This interactive example needs JavaScript. The quick start above works without it.</noscript>
+  </section>
   </header>
 
   <div class="sheet" aria-label="Example contact sheet from a real capture run">
@@ -267,41 +292,6 @@ footer { padding: 28px 0 40px; color: var(--grey); font-size: 14px; display: fle
       </div>
       <p class="sheet-caption">A real run against testimoniq.com. At 200% zoom the header runs past the viewport, and the capture flagged it as horizontal overflow from <code>div.flex.items-center</code>.</p>
     </div>
-  </section>
-
-  <section class="block try" id="try" aria-labelledby="try-title">
-    <div class="try-copy">
-      <h2 id="try-title">Reject a frame yourself.</h2>
-      <div class="prose">
-        <p>Switch between the current capture, its approved baseline and the difference. Leave a note and reject it, or approve it. This example saves nothing.</p>
-        <p>In the real app the note is pinned to a spot on the screenshot, and approving a screen with findings needs a written reason.</p>
-      </div>
-    </div>
-    <section class="demo" aria-labelledby="demo-title" data-view="current">
-      <div class="demo-heading"><h2 id="demo-title">Try a review</h2><span>/checkout · 390px</span></div>
-      <p>A banner hides the action. Compare the screens, then mark the frame.</p>
-      <div class="demo-modes" role="group" aria-label="Example comparison">
-        <button type="button" data-demo-view="current" aria-pressed="true" disabled>Current</button>
-        <button type="button" data-demo-view="baseline" aria-pressed="false" disabled>Baseline</button>
-        <button type="button" data-demo-view="difference" aria-pressed="false" disabled>Difference</button>
-      </div>
-      <div class="demo-canvas" role="img" aria-label="Example mobile checkout. A consent banner covers the Continue button.">
-        <div class="demo-film">
-          <div class="demo-screen"><span class="demo-screen-label">YOUR ORDER</span><strong>Ready to continue?</strong><div class="demo-item"><span>Starter plan</span><b>$12</b></div><div class="demo-action">Continue</div><div class="demo-obstruction">Cookie preferences<br><small>This banner covers the action.</small></div></div>
-          <svg class="demo-pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="demo-circle" d="M50 3 C 6 4, -3 94, 48 97 C 99 100, 105 12, 62 4 C 46 1, 30 8, 24 16"/><path class="demo-cross" d="M8 8 L 92 92 M 92 8 L 8 92"/></svg>
-          <span class="demo-hand" hidden></span>
-        </div>
-        <span class="demo-frame-caption">/CHECKOUT · 390 · LIGHT · 1</span>
-        <span class="demo-callout" hidden>Banner covers the action.</span>
-      </div>
-      <form id="demo-review">
-        <label for="demo-note">Review note</label>
-        <textarea id="demo-note" rows="2" maxlength="240" placeholder="What needs to change?"></textarea>
-        <div class="demo-actions"><button type="button" id="demo-approve" disabled>Approve example</button><button type="submit" disabled>Reject example</button><button type="button" id="demo-reset" disabled>Reset example</button></div>
-      </form>
-      <p class="demo-status" role="status">Pending · example only, nothing is saved.</p>
-      <noscript>This interactive example needs JavaScript. The quick start above works without it.</noscript>
-    </section>
   </section>
 
   <section class="block" id="agents" aria-labelledby="agents-title">
