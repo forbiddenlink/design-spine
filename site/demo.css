@@ -1,7 +1,3 @@
-.hero h1 {
-  font-size: clamp(54px, 9.4vw, 128px);
-  max-width: 17ch;
-}
 .hero-row {
   display: flex;
   flex-wrap: wrap;
@@ -61,65 +57,23 @@
   font-size: 13px;
   padding: 14px 12px;
 }
+/* The review example is one film frame: black stock, sprocket edges, the frame on the left,
+   the controls printed beside it. It is the first thing under the headline. */
 .demo {
-  border: 1px solid var(--rule);
-  padding: 20px;
-  margin-top: 28px;
+  --film-text: #c9c9c2;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
+  column-gap: 48px;
+  align-content: start;
+  background: var(--film);
+  color: #fff;
+  padding: 40px 32px 38px;
+  margin-top: 36px;
   font-size: 14px;
 }
-.demo-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.demo h2 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 800;
-}
-.demo-heading span {
-  color: var(--grey);
-  font-size: 12px;
-}
-.demo > p {
-  margin: 10px 0;
-}
-.demo-modes,
-.demo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.demo button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.demo button[aria-pressed="true"] {
-  color: var(--paper);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-.demo button[type="submit"] {
-  color: var(--paper);
-  background: var(--pencil);
-  border-color: var(--pencil);
-}
-.demo-canvas {
-  position: relative;
-  margin: 14px 0;
-  background: var(--film);
-  padding: 28px 14px 24px;
-}
-.demo-canvas::before,
-.demo-canvas::after {
+.demo::before,
+.demo::after {
   content: "";
   position: absolute;
   left: 0;
@@ -133,16 +87,78 @@
   );
   opacity: 0.9;
 }
-.demo-canvas::before {
-  top: 8px;
+.demo::before {
+  top: 10px;
 }
-.demo-canvas::after {
-  bottom: 6px;
+.demo::after {
+  bottom: 10px;
+}
+.demo > :not(.demo-canvas) {
+  grid-column: 2;
+}
+.demo-canvas {
+  grid-column: 1;
+  grid-row: 1 / span 6;
+}
+.demo :focus-visible {
+  outline-color: var(--edge);
+}
+.demo-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demo h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.demo-heading span {
+  color: var(--edge);
+  font-size: 12px;
+}
+.demo > p {
+  margin: 10px 0 14px;
+  color: var(--film-text);
+  max-width: 52ch;
+}
+.demo-modes,
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.demo button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #8d8d86;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.demo button[aria-pressed="true"] {
+  color: var(--film);
+  background: #fff;
+  border-color: #fff;
+}
+.demo button[type="submit"] {
+  color: #fff;
+  background: #d42a20;
+  border-color: #d42a20;
+}
+.demo-canvas {
+  position: relative;
+  margin: 0;
 }
 .demo-film {
   position: relative;
   max-width: 310px;
-  margin: auto;
 }
 /* The frame is a captured screen, so it keeps its own light palette in both site themes. */
 .demo-screen {
@@ -205,13 +221,12 @@
 .demo-frame-caption {
   display: block;
   max-width: 310px;
-  margin: 7px auto 0;
+  margin: 8px 0 0;
   color: var(--edge);
   font:
-    600 10px / 1 Archivo,
+    600 9px / 1 Sora,
     sans-serif;
-  font-variation-settings: "wdth" 70;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
 }
 .demo-screen-label {
   display: block;
@@ -265,6 +280,9 @@
 .demo [hidden] {
   display: none;
 }
+#demo-review {
+  margin-top: 14px;
+}
 #demo-review label {
   display: block;
   font-weight: 600;
@@ -277,24 +295,29 @@
   margin: 4px 0 10px;
   padding: 8px;
   resize: vertical;
-  border: 1px solid var(--grey);
+  border: 1px solid #8d8d86;
   border-radius: 4px;
-  color: var(--ink);
-  background: var(--paper);
+  color: #141414;
+  background: #fff;
 }
 .demo-status {
   min-height: 44px;
-  color: var(--grey);
+  color: var(--film-text);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
-  .try {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
   .demo {
-    max-width: 520px;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+  }
+  .demo > :not(.demo-canvas),
+  .demo-canvas {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .demo-canvas {
+    margin: 4px 0 8px;
   }
 }
 @media (max-width: 760px) {
@@ -304,7 +327,7 @@
 }
 @media (max-width: 400px) {
   .demo {
-    padding: 12px;
+    padding: 36px 14px 34px;
   }
   .hero .cmd {
     gap: 8px;
@@ -496,15 +519,6 @@
   color: var(--grey);
   font-size: 14px;
   margin-top: 8px;
-}
-.try {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-  gap: 48px;
-  align-items: start;
-}
-.try .demo {
-  margin-top: 0;
 }
 .checks code,
 .sheet-caption code {
