@@ -2,8 +2,9 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { chromium } from 'playwright'
-import { loadManifest, planJobs } from '../lib/capture.ts'
+import { loadManifest } from '../lib/capture.ts'
 import { validateManifest } from '../lib/manifest.ts'
+import { plainPages } from '../lib/plain-pages.ts'
 import {
   buildNorms,
   compareToNorms,
@@ -52,18 +53,8 @@ async function measureAll(urls: string[]): Promise<{ url: string; tokens: PageTo
   }
 }
 
-/** One plain page load per route: the first state that needs no login, clicks or mocked data. */
 function projectUrls(manifestPath: string): { route: string; url: string }[] {
-  const manifest = validateManifest(loadManifest(resolve(root, manifestPath)), root)
-  const seen = new Set<string>()
-  const out: { route: string; url: string }[] = []
-  for (const job of planJobs(manifest).jobs) {
-    const s = job.state
-    if (seen.has(job.route) || s.storageState || s.steps?.length || s.responses?.length) continue
-    seen.add(job.route)
-    out.push({ route: job.route, url: new URL(job.path, manifest.baseUrl).toString() })
-  }
-  return out
+  return plainPages(validateManifest(loadManifest(resolve(root, manifestPath)), root))
 }
 
 export function registerRefs(program: Command): void {
