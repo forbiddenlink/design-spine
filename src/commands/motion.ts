@@ -5,6 +5,8 @@ import { chromium } from 'playwright'
 import { loadManifest } from '../lib/capture.ts'
 import { validateManifest } from '../lib/manifest.ts'
 import {
+  type CombinedMotion,
+  combineRuns,
   installMotionObservers,
   judgeMotion,
   loadForMotion,
@@ -25,7 +27,7 @@ const SETTLE_MS = 1500
 interface MotionPage {
   route: string
   url: string
-  summary?: MotionSummary
+  summary?: CombinedMotion
   issues: MotionIssue[]
   video?: string
   error?: string
@@ -38,10 +40,15 @@ export function registerMotion(program: Command): void {
       'Load and scroll each page, and report dropped frames, long frames and layout shift',
     )
     .option('--manifest <file>', 'manifest path', 'design-spine.json')
+    .option('--runs <n>', 'measure each page this many times and report the median', '3')
     .option('--video', 'also record a scroll-through clip per page (a second pass)')
     .option('--strict', 'exit 1 when any page has a motion issue')
     .action(
-      guard(async (o: { manifest: string; video?: boolean; strict?: boolean }) => {
+      guard(async (o: { manifest: string; runs: string; video?: boolean; strict?: boolean }) => {
+        const runs = Number(o.runs)
+        if (!Number.isInteger(runs) || runs < 1 || runs > 20) {
+          throw new Error(`--runs must be a whole number from 1 to 20, got "${o.runs}".`)
+        }
         const manifest = validateManifest(loadManifest(resolve(root, o.manifest)), root)
         const targets = plainPages(manifest)
         if (!targets.length) throw new Error('No plain page load to measure in this manifest.')
@@ -54,18 +61,13 @@ export function registerMotion(program: Command): void {
           for (const t of targets) {
             const row: MotionPage = { ...t, issues: [] }
             pages.push(row)
-            const context = await browser.newContext({ viewport: VIEWPORT })
             try {
-              await installMotionObservers(context)
-              const page = await context.newPage()
-              await loadForMotion(page, t.url)
-              await page.waitForTimeout(SETTLE_MS)
-              row.summary = summarizeMotion(await scrollAndSample(page))
+              const summaries: MotionSummary[] = []
+              for (let i = 0; i < runs; i++) summaries.push(await measureOnce(browser, t.url))
+              row.summary = combineRuns(summaries)
               row.issues = judgeMotion(row.summary)
             } catch (e) {
               row.error = (e as Error).message.split('\n')[0]
-            } finally {
-              await context.close()
             }
             if (o.video && !row.error) row.video = await recordClip(browser, t, outDir)
           }
@@ -76,10 +78,11 @@ export function registerMotion(program: Command): void {
         writeJson(join(outDir, 'motion.json'), {
           measuredAt: new Date().toISOString(),
           viewport: VIEWPORT,
+          runs,
           pages,
         })
         console.log(
-          `Scrolled ${pages.length} page${pages.length === 1 ? '' : 's'} at ${VIEWPORT.width}px.\n`,
+          `Scrolled ${pages.length} page${pages.length === 1 ? '' : 's'} at ${VIEWPORT.width}px, ${runs} run${runs === 1 ? '' : 's'} each (median shown).\n`,
         )
         for (const p of pages) {
           const f = p.summary?.frames
@@ -92,6 +95,10 @@ export function registerMotion(program: Command): void {
               : `${p.route}  ${frames}  shift ${p.summary?.cls.toFixed(3)}  long frames ${p.summary?.longFrames}`,
           )
           for (const i of p.issues) console.log(`  ${i.kind.toUpperCase()}  ${i.detail}`)
+          const s = p.summary
+          if (s && s.runs > 1 && s.maxLongFrameMs >= 200 && s.worstLongFrameMs < 200) {
+            console.log(`  note: one run froze for ${s.maxLongFrameMs}ms; the median run did not`)
+          }
           if (p.video) console.log(`  clip ${p.video}`)
         }
         const flagged = pages.filter((p) => p.issues.length).length
@@ -103,6 +110,22 @@ export function registerMotion(program: Command): void {
         if (o.strict && (flagged || pages.some((p) => p.error))) process.exitCode = 1
       }),
     )
+}
+
+async function measureOnce(
+  browser: import('playwright').Browser,
+  url: string,
+): Promise<MotionSummary> {
+  const context = await browser.newContext({ viewport: VIEWPORT })
+  try {
+    await installMotionObservers(context)
+    const page = await context.newPage()
+    await loadForMotion(page, url)
+    await page.waitForTimeout(SETTLE_MS)
+    return summarizeMotion(await scrollAndSample(page))
+  } finally {
+    await context.close()
+  }
 }
 
 async function recordClip(

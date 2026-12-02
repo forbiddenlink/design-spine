@@ -98,6 +98,50 @@ export function summarizeMotion(s: MotionSamples): MotionSummary {
   }
 }
 
+export interface CombinedMotion extends MotionSummary {
+  runs: number
+  /** Longest single frame seen in any run, kept for context; judging uses the median. */
+  maxLongFrameMs: number
+}
+
+/** Middle value; the lower middle for an even count, so every value is one that was measured. */
+function middle(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor((sorted.length - 1) / 2)] as number
+}
+
+/**
+ * Fold repeated runs of one page into one summary by taking the median of each value. Long frames
+ * during load are noisy (a 500ms freeze can appear in one run and not the next), so a single run
+ * should not raise a flag on its own. The worst long frame and its cause come from the median run.
+ */
+export function combineRuns(runs: MotionSummary[]): CombinedMotion {
+  if (!runs.length) throw new Error('combineRuns needs at least one run')
+  const byFreeze = [...runs].sort((a, b) => a.worstLongFrameMs - b.worstLongFrameMs)
+  const mid = byFreeze[Math.floor((byFreeze.length - 1) / 2)] as MotionSummary
+  const withFrames = runs.flatMap((r) => (r.frames ? [r.frames] : []))
+  const pick = (f: (x: FrameStats) => number): number => middle(withFrames.map(f))
+  return {
+    frames: withFrames.length
+      ? {
+          frames: pick((f) => f.frames),
+          p50: pick((f) => f.p50),
+          p95: pick((f) => f.p95),
+          p99: pick((f) => f.p99),
+          worst: pick((f) => f.worst),
+          dropped: pick((f) => f.dropped),
+        }
+      : null,
+    longFrames: middle(runs.map((r) => r.longFrames)),
+    blockingMs: middle(runs.map((r) => r.blockingMs)),
+    worstLongFrameMs: mid.worstLongFrameMs,
+    worstLongFrame: mid.worstLongFrame,
+    cls: middle(runs.map((r) => r.cls)),
+    runs: runs.length,
+    maxLongFrameMs: Math.max(...runs.map((r) => r.worstLongFrameMs)),
+  }
+}
+
 export function judgeMotion(m: MotionSummary): MotionIssue[] {
   const issues: MotionIssue[] = []
   if (m.frames && m.frames.p95 > JANK_P95_MS) {
