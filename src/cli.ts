@@ -10,6 +10,7 @@ import { registerImport } from './commands/import.ts'
 import { registerInit } from './commands/init.ts'
 import { registerLint } from './commands/lint.ts'
 import { registerMcp } from './commands/mcp.ts'
+import { registerMotion } from './commands/motion.ts'
 import { registerPlan } from './commands/plan.ts'
 import { registerPrune } from './commands/prune.ts'
 import { registerRefs } from './commands/refs.ts'
@@ -38,6 +39,7 @@ registerLint(program)
 registerStatus(program)
 registerFleet(program)
 registerRefs(program)
+registerMotion(program)
 registerMcp(program)
 
 await program.parseAsync(process.argv)
