@@ -5,6 +5,7 @@ import { registerCapture } from './commands/capture.ts'
 import { registerCritique } from './commands/critique.ts'
 import { registerDiff } from './commands/diff.ts'
 import { registerDoctor } from './commands/doctor.ts'
+import { registerFleet } from './commands/fleet.ts'
 import { registerImport } from './commands/import.ts'
 import { registerInit } from './commands/init.ts'
 import { registerLint } from './commands/lint.ts'
@@ -34,6 +35,7 @@ registerImport(program)
 registerPrune(program)
 registerLint(program)
 registerStatus(program)
+registerFleet(program)
 registerMcp(program)
 
 await program.parseAsync(process.argv)
