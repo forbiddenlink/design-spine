@@ -8,6 +8,7 @@ import UI_JS from '../ui/review.js' with { type: 'file' }
 import { buildComparisonAsync } from './comparison.ts'
 import { sha256 } from './hash.ts'
 import { listRuns, selectRun } from './history.ts'
+import { loadMotionReport, motionClipPath } from './motion.ts'
 import { buildReport } from './report.ts'
 import { mergeReview } from './review.ts'
 import { containedPng, flagReasons, loadCritique, loadReview, loadRun, writeJson } from './runs.ts'
@@ -98,6 +99,7 @@ export function startReviewServer(initialRunDir: string, port: number) {
           comparison: comparison?.report,
           review: loadReview(runDir),
           critique: loadCritique(runDir),
+          motion: loadMotionReport(runDir),
         })
       } catch (error) {
         return Response.json({ error: (error as Error).message }, { status: 422 })
@@ -120,6 +122,18 @@ export function startReviewServer(initialRunDir: string, port: number) {
         ? new Response(new Uint8Array(image), {
             headers: { 'content-type': 'image/png', 'cache-control': 'no-store' },
           })
+        : new Response('not found', { status: 404 })
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/motion/')) {
+      let name: string
+      try {
+        name = decodeURIComponent(url.pathname.slice('/motion/'.length))
+      } catch {
+        return new Response('not found', { status: 404 })
+      }
+      const clip = motionClipPath(runDir, name)
+      return clip
+        ? new Response(Bun.file(clip), { headers: { 'content-type': 'video/webm' } })
         : new Response('not found', { status: 404 })
     }
     if (req.method === 'GET' && url.pathname.startsWith('/img/')) {

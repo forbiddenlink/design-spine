@@ -68,6 +68,18 @@ beforeAll(async () => {
       ],
     }),
   )
+  const motionDir = join(root, '.design-spine/motion')
+  mkdirSync(motionDir, { recursive: true })
+  writeFileSync(join(motionDir, 'home.webm'), 'clip')
+  writeFileSync(join(motionDir, 'other.webm'), 'unlisted')
+  writeFileSync(
+    join(motionDir, 'motion.json'),
+    JSON.stringify({
+      measuredAt: '2026-12-02T10:00:00Z',
+      runs: 3,
+      pages: [{ route: '/', url: 'http://x/', issues: [], video: join(motionDir, 'home.webm') }],
+    }),
+  )
   ;[base, failedBase] = await Promise.all([
     serve(join(runs, 'broken')),
     serve(join(runs, 'failed')),
@@ -125,5 +137,17 @@ describe('review server', () => {
     expect(approve.status).toBe(422)
     expect(((await approve.json()) as { error: string }).error).toContain('capture failed')
     expect((await post({ tileId: 'down', decision: 'reject' })).status).toBe(200)
+  })
+  it('sends the motion report with the run and serves only the clips it lists', async () => {
+    const data = (await (await fetch(`${failedBase}/api/run?compare=false`)).json()) as {
+      motion: { runs: number; pages: { route: string; clip?: string }[] }
+    }
+    expect(data.motion.runs).toBe(3)
+    expect(data.motion.pages[0]).toMatchObject({ route: '/', clip: 'home.webm' })
+    const clip = await fetch(`${failedBase}/motion/home.webm`)
+    expect(clip.status).toBe(200)
+    expect(clip.headers.get('content-type')).toBe('video/webm')
+    for (const path of ['/motion/other.webm', '/motion/..%2Fruns%2Ffailed%2Frun.json'])
+      expect((await fetch(failedBase + path)).status, path).toBe(404)
   })
 })

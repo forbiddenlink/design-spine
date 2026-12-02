@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
+import { storeFile } from './names.ts'
 
 /**
  * Fleet sameness: does a screen in this project look like a screen in another project you own?
@@ -125,14 +126,8 @@ export function judge(a: FleetFingerprint, b: FleetFingerprint): Judgement {
 export const compareFingerprints = (a: FleetFingerprint, b: FleetFingerprint): number =>
   judge(a, b).score
 
-const PROJECT_RE = /^[\w.@-]+$/
-
-const indexPath = (fleetDir: string, project: string): string => {
-  if (!PROJECT_RE.test(project) || project.startsWith('.')) {
-    throw new Error(`Invalid project name "${project}". Use letters, digits, ".", "_", "-", "@".`)
-  }
-  return join(fleetDir, `${project}.json`)
-}
+const indexPath = (fleetDir: string, project: string): string =>
+  storeFile(fleetDir, project, 'project')
 
 export function saveFleetIndex(fleetDir: string, index: FleetIndex): string {
   const path = indexPath(fleetDir, index.project)

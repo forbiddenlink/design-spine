@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 const clean = (s: string): string =>
   s
     .replace(/[^a-zA-Z0-9[\]._-]+/g, '-')
@@ -32,4 +34,17 @@ export function tileFilename(
 
 export function runIdFromDate(d: Date): string {
   return d.toISOString().replace(/[:.]/g, '-')
+}
+
+const STORE_NAME_RE = /^[\w.@-]+$/
+
+/**
+ * A user-chosen name that becomes `<dir>/<name>.json` (fleet project, refs set). Letters, digits,
+ * ".", "_", "-", "@" only and no leading dot, so it can never climb out of the directory or hide.
+ */
+export function storeFile(dir: string, name: string, kind: string): string {
+  if (!STORE_NAME_RE.test(name) || name.startsWith('.')) {
+    throw new Error(`Invalid ${kind} name "${name}". Use letters, digits, ".", "_", "-", "@".`)
+  }
+  return join(dir, `${name}.json`)
 }
