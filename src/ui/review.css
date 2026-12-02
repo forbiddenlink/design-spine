@@ -1734,3 +1734,22 @@ button.link {
 #shortcuts h2 {
   margin: 0 0 16px;
 }
+
+.motion-pages {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.motion-page p {
+  margin: 4px 0;
+}
+.motion-note {
+  color: var(--muted, inherit);
+}
+.motion-page video {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin-top: 8px;
+}

@@ -2,6 +2,7 @@ const state = {
   run: null,
   review: {},
   critique: {},
+  motion: null,
   comparison: {},
   comparisonLoading: false,
   comparisonFailed: false,
@@ -207,6 +208,7 @@ async function load() {
   state.run = null
   state.review = {}
   state.critique = {}
+  state.motion = null
   state.comparison = {}
   $('#cards').setAttribute('aria-busy', 'true')
   $('#progress-label').textContent = 'Loading review progress'
@@ -224,12 +226,14 @@ async function load() {
     state.run = data.run
     state.review = data.review?.tiles || {}
     state.critique = data.critique?.tiles || {}
+    state.motion = data.motion || null
     if (!selectedRun() && data.runKey) {
       const url = new URL(location.href)
       url.searchParams.set('run', data.runKey)
       history.replaceState(null, '', url)
     }
     renderCoverage()
+    renderMotion()
     loadHistory()
     $('#runid').textContent = data.run.id
     $('#baseurl').textContent = data.run.baseUrl
@@ -400,6 +404,62 @@ $('#run-select').addEventListener('change', () => {
   clearFilters()
   load()
 })
+/** The project's latest `spine motion` report: scroll smoothness, freezes and shifts per page. */
+function renderMotion() {
+  const panel = $('#motion')
+  const details = $('#motion-details')
+  details.replaceChildren()
+  const motion = state.motion
+  if (!motion || !Array.isArray(motion.pages) || !motion.pages.length) {
+    panel.hidden = true
+    return
+  }
+  panel.hidden = false
+  const issues = motion.pages.reduce((n, p) => n + (p.issues?.length || 0), 0)
+  const pages = motion.pages.length
+  $('#motion-summary').textContent =
+    `Motion · ${issues ? `${issues} issue${issues === 1 ? '' : 's'}` : 'no issues'} on ` +
+    `${pages} page${pages === 1 ? '' : 's'}` +
+    (motion.runs > 1 ? ` · median of ${motion.runs} runs` : '')
+  const list = el('ul', 'motion-pages')
+  for (const p of motion.pages) {
+    const row = el('li', 'motion-page')
+    row.append(el('strong', null, p.route))
+    const s = p.summary
+    if (p.error || !s) {
+      row.append(el('p', null, `not measured: ${p.error || 'no data'}`))
+    } else {
+      const parts = []
+      if (s.frames)
+        parts.push(`p95 frame ${s.frames.p95.toFixed(1)}ms`, `${s.frames.dropped} dropped`)
+      parts.push(
+        s.worstLongFrame
+          ? `longest freeze ${Math.round(s.worstLongFrameMs)}ms (${s.worstLongFrame.phase}, ${Math.round(s.worstLongFrame.scriptMs)}ms script)`
+          : 'no freezes over 50ms',
+      )
+      parts.push(`layout shift ${s.cls.toFixed(3)}`)
+      row.append(el('p', null, parts.join(' · ')))
+      if (s.runs > 1 && s.maxLongFrameMs > s.worstLongFrameMs)
+        row.append(el('p', 'motion-note', `one run froze for ${Math.round(s.maxLongFrameMs)}ms`))
+    }
+    if (p.issues?.length) {
+      const flags = el('ul', 'motion-issues')
+      for (const issue of p.issues) flags.append(el('li', null, issue.detail))
+      row.append(flags)
+    }
+    if (p.clip) {
+      const video = el('video')
+      video.controls = true
+      video.muted = true
+      video.preload = 'none'
+      video.src = apiPath(`/motion/${encodeURIComponent(p.clip)}`)
+      video.setAttribute('aria-label', `Scroll-through clip of ${p.route}`)
+      row.append(video)
+    }
+    list.append(row)
+  }
+  details.append(list)
+}
 function renderCoverage() {
   const run = state.run
   const coverage = run.coverage
