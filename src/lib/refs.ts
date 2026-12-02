@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Page } from 'playwright'
+import { storeFile } from './names.ts'
 
 /**
  * Reference-anchored critique: measure the same design values on your pages and on reference
@@ -169,14 +169,7 @@ export interface RefSet {
   sites: RefSite[]
 }
 
-const SET_RE = /^[\w.@-]+$/
-
-function setPath(dir: string, name: string): string {
-  if (!SET_RE.test(name) || name.startsWith('.')) {
-    throw new Error(`Invalid set name "${name}". Use letters, digits, ".", "_", "-", "@".`)
-  }
-  return join(dir, `${name}.json`)
-}
+const setPath = (dir: string, name: string): string => storeFile(dir, name, 'set')
 
 export function loadRefSet(dir: string, name: string): RefSet {
   const path = setPath(dir, name)
