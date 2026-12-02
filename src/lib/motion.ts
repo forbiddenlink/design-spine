@@ -256,6 +256,9 @@ export interface MotionReportPage {
 export interface MotionReport {
   measuredAt: string
   runs: number
+  /** Older reports predate --phone and were all desktop runs. */
+  profile: 'desktop' | 'phone'
+  cpuSlowdown: number
   pages: MotionReportPage[]
 }
 
@@ -270,12 +273,16 @@ export function loadMotionReport(runDir: string): MotionReport | null {
     const raw = JSON.parse(readFileSync(join(dir, 'motion.json'), 'utf8')) as {
       measuredAt?: string
       runs?: number
+      profile?: string
+      cpuSlowdown?: number
       pages?: (Omit<MotionReportPage, 'clip'> & { video?: string })[]
     }
     if (!Array.isArray(raw.pages)) return null
     return {
       measuredAt: String(raw.measuredAt ?? ''),
       runs: Number(raw.runs ?? 1),
+      profile: raw.profile === 'phone' ? 'phone' : 'desktop',
+      cpuSlowdown: Number(raw.cpuSlowdown ?? 1),
       pages: raw.pages.map(({ video, ...p }) => {
         const clip = video ? basename(video) : undefined
         return {
@@ -296,4 +303,64 @@ export function motionClipPath(runDir: string, name: string): string | null {
   const report = loadMotionReport(runDir)
   if (!report?.pages.some((p) => p.clip === name)) return null
   return join(motionDirFor(runDir), name)
+}
+
+export interface MotionProfile {
+  name: 'desktop' | 'phone'
+  viewport: { width: number; height: number }
+  isMobile: boolean
+  hasTouch: boolean
+  /** Chrome CPU throttling rate: 4 means every task takes four times as long. */
+  cpuSlowdown: number
+}
+
+/**
+ * The machine running spine is usually a fast laptop, which hides most stutter. `--phone` slows the
+ * processor 4x (Lighthouse's mobile default) and uses a phone-sized touch window, so a clean result
+ * says something about visitors on mid-range phones.
+ */
+export function motionProfile(phone: boolean): MotionProfile {
+  return phone
+    ? {
+        name: 'phone',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        cpuSlowdown: 4,
+      }
+    : {
+        name: 'desktop',
+        viewport: { width: 1280, height: 800 },
+        isMobile: false,
+        hasTouch: false,
+        cpuSlowdown: 1,
+      }
+}
+
+export const describeProfile = (p: MotionProfile): string =>
+  p.cpuSlowdown > 1
+    ? `${p.viewport.width}px ${p.name}, ${p.cpuSlowdown}x slower CPU`
+    : `${p.viewport.width}px ${p.name}`
+
+/** A browser context set up for the profile; the CPU slowdown is applied per page via CDP. */
+export async function newMotionPage(
+  browser: import('playwright').Browser,
+  profile: MotionProfile,
+  extra: import('playwright').BrowserContextOptions = {},
+): Promise<{ context: BrowserContext; page: Page }> {
+  const { viewport, isMobile, hasTouch } = profile
+  const context = await browser.newContext({ viewport, isMobile, hasTouch, ...extra })
+  return { context, page: await openThrottled(context, profile) }
+}
+
+export async function openThrottled(
+  context: BrowserContext,
+  profile: MotionProfile,
+): Promise<Page> {
+  const page = await context.newPage()
+  if (profile.cpuSlowdown > 1) {
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpuSlowdown })
+  }
+  return page
 }

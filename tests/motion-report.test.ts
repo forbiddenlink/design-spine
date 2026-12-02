@@ -31,6 +31,8 @@ it('reads the project motion report next to the run history, clips as bare file 
     {
       measuredAt: '2026-12-02T10:00:00Z',
       runs: 3,
+      profile: 'phone',
+      cpuSlowdown: 4,
       pages: [
         { route: '/', url: 'http://x/', summary, issues: [], video: '/abs/elsewhere/home.webm' },
         { route: '/bad', url: 'http://x/bad', issues: [], error: 'timeout' },
@@ -40,6 +42,11 @@ it('reads the project motion report next to the run history, clips as bare file 
   )
   const report = loadMotionReport(run)
   expect(report?.measuredAt).toBe('2026-12-02T10:00:00Z')
+  expect(report).toMatchObject({ profile: 'phone', cpuSlowdown: 4 })
+  expect(loadMotionReport(project({ pages: [] }))).toMatchObject({
+    profile: 'desktop',
+    cpuSlowdown: 1,
+  })
   expect(report?.pages[0]).toMatchObject({ route: '/', clip: 'home.webm', summary })
   expect(report?.pages[1]).toMatchObject({ route: '/bad', error: 'timeout' })
   expect(report?.pages[1]?.clip).toBeUndefined()

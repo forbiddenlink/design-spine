@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   combineRuns,
+  describeProfile,
   frameStats,
   judgeMotion,
   type MotionSamples,
+  motionProfile,
   summarizeMotion,
 } from '../src/lib/motion.ts'
 
@@ -122,5 +124,26 @@ describe('combineRuns', () => {
   it('returns a single run unchanged apart from the run count', () => {
     const one = summarizeMotion(samples({ shifts: [{ value: 0.2, hadRecentInput: false }] }))
     expect(combineRuns([one])).toEqual({ ...one, runs: 1, maxLongFrameMs: 0 })
+  })
+})
+
+describe('motionProfile', () => {
+  it('measures at desktop speed by default', () => {
+    expect(motionProfile(false)).toEqual({
+      name: 'desktop',
+      viewport: { width: 1280, height: 800 },
+      isMobile: false,
+      hasTouch: false,
+      cpuSlowdown: 1,
+    })
+  })
+
+  it('slows the processor 4x and uses a phone-sized touch window for --phone', () => {
+    const phone = motionProfile(true)
+    expect(phone.cpuSlowdown).toBe(4)
+    expect(phone.viewport).toEqual({ width: 390, height: 844 })
+    expect(phone.isMobile && phone.hasTouch).toBe(true)
+    expect(describeProfile(phone)).toBe('390px phone, 4x slower CPU')
+    expect(describeProfile(motionProfile(false))).toBe('1280px desktop')
   })
 })

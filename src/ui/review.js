@@ -420,7 +420,8 @@ function renderMotion() {
   $('#motion-summary').textContent =
     `Motion · ${issues ? `${issues} issue${issues === 1 ? '' : 's'}` : 'no issues'} on ` +
     `${pages} page${pages === 1 ? '' : 's'}` +
-    (motion.runs > 1 ? ` · median of ${motion.runs} runs` : '')
+    (motion.runs > 1 ? ` · median of ${motion.runs} runs` : '') +
+    (motion.profile === 'phone' ? ` · phone, ${motion.cpuSlowdown}x slower CPU` : '')
   const list = el('ul', 'motion-pages')
   for (const p of motion.pages) {
     const row = el('li', 'motion-page')
