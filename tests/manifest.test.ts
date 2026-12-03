@@ -12,7 +12,17 @@ describe('manifest preflight', () => {
   it('accepts existing manifests without requiring new fields', () => {
     expect(validateManifest(valid)).toEqual(valid)
   })
+  it('fills viewports and themes when a hand-written manifest leaves them out', () => {
+    const minimal = { baseUrl: valid.baseUrl, routes: valid.routes }
+    expect(validateManifest(minimal)).toEqual({
+      ...minimal,
+      viewports: [390, 1280],
+      themes: { light: 'light', dark: 'dark', method: 'media' },
+    })
+    expect(minimal).not.toHaveProperty('viewports')
+  })
   it.each([
+    { ...valid, viewports: [] },
     { ...valid, viewports: [0] },
     { ...valid, viewports: [390, 390] },
     { ...valid, themes: { ...valid.themes, method: 'unknown' } },

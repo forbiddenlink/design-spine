@@ -4,6 +4,11 @@ import { sha256 } from './hash.ts'
 import { type Manifest, STRESS_KINDS, type StressKind } from './types.ts'
 
 type ObjectValue = Record<string, unknown>
+
+/** Phone and desktop widths, the pair `spine plan` writes. */
+export const DEFAULT_VIEWPORTS: readonly number[] = [390, 1280]
+/** Follow the OS colour scheme: the one theme method that needs no app-specific key. */
+export const DEFAULT_THEMES = { light: 'light', dark: 'dark', method: 'media' } as const
 function object(value: unknown, path: string, keys: string[]): ObjectValue {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`manifest ${path}: expected an object`)
@@ -53,14 +58,9 @@ function validateInitScripts(value: unknown, path: string): void {
 
 /** Validate structure without exposing session contents or executing setup prose. */
 export function validateManifest(value: unknown, root?: string): Manifest {
-  const m = object(value, '', [
-    'baseUrl',
-    'viewports',
-    'themes',
-    'initScripts',
-    'routes',
-    'capture',
-  ])
+  const m = {
+    ...object(value, '', ['baseUrl', 'viewports', 'themes', 'initScripts', 'routes', 'capture']),
+  }
   string(m.baseUrl, 'baseUrl')
   try {
     const url = new URL(m.baseUrl)
@@ -68,6 +68,9 @@ export function validateManifest(value: unknown, root?: string): Manifest {
   } catch {
     throw new Error('manifest baseUrl: expected an HTTP(S) URL without credentials')
   }
+  // A hand-written manifest may stop at baseUrl and routes; fill the rest with plan's defaults.
+  if (m.viewports === undefined) m.viewports = [...DEFAULT_VIEWPORTS]
+  if (m.themes === undefined) m.themes = { ...DEFAULT_THEMES }
   const widths = list(m.viewports, 'viewports')
   for (const width of widths) integer(width, 'viewports', 1, 8192)
   if (new Set(widths).size !== widths.length)
@@ -215,7 +218,7 @@ export function validateManifest(value: unknown, root?: string): Manifest {
       }
     }
   }
-  return value as Manifest
+  return m as unknown as Manifest
 }
 
 /** Object-key order is irrelevant; array order remains part of capture behavior. */
