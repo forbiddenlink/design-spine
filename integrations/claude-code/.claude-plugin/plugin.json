@@ -1,0 +1,13 @@
+{
+  "name": "design-spine",
+  "version": "0.3.0",
+  "description": "Look at every screen before you ship it. A skill that runs Design Spine after UI changes, plus a read-only MCP server over the latest run.",
+  "author": {
+    "name": "Elizabeth Stein",
+    "url": "https://github.com/forbiddenlink"
+  },
+  "homepage": "https://github.com/forbiddenlink/design-spine#readme",
+  "repository": "https://github.com/forbiddenlink/design-spine",
+  "license": "MIT",
+  "keywords": ["visual-regression", "screenshots", "nextjs", "playwright", "design-review"]
+}

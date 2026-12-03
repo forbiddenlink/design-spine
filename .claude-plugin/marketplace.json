@@ -1,0 +1,17 @@
+{
+  "name": "design-spine",
+  "description": "Design Spine: local visual review for Next.js apps, as a Claude Code skill and MCP server.",
+  "owner": {
+    "name": "Elizabeth Stein",
+    "url": "https://github.com/forbiddenlink"
+  },
+  "plugins": [
+    {
+      "name": "design-spine",
+      "source": "./integrations/claude-code",
+      "description": "Capture every route, state, width and theme of your app, read the findings, and hand the contact sheet to a human to approve. Includes a read-only MCP server.",
+      "category": "testing",
+      "tags": ["visual-regression", "screenshots", "nextjs", "design-review"]
+    }
+  ]
+}

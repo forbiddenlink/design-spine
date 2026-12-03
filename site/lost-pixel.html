@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrate from Lost Pixel to Design Spine</title>
+<meta name="description" content="Move a Lost Pixel page-shots setup to Design Spine: what spine import lost-pixel reads, what it skips, a config mapping table, and the CI swap.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23b94713%22%20d%3D%22M3%202h5v28H3z%22%2F%3E%3Cpath%20fill%3D%22%2320231f%22%20d%3D%22M12%202h17v7H12zm0%2011h17v7H12zm0%2011h17v7H12z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="preload" href="fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Self-hosted (SIL OFL 1.1, see fonts/): a page about keeping screenshots local should not call a font CDN. */
+@font-face { font-family: Sora; font-style: normal; font-display: swap; font-weight: 100 800; src: url(fonts/sora-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Caveat Brush'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/caveat-brush-latin.woff2) format('woff2'); }
+:root {
+  --paper: #ffffff; --film: #0a0a0a; --ink: #141414; --grey: #63635e; --rule: #e3e3de;
+  --pencil: #d42a20; --edge: #f2a531; --mark: #b94713; --code-bg: #f1f1ec;
+  --measure: 66ch;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #171b18; --ink: #eef0e8; --grey: #adb5a7; --rule: #3a4438; --pencil: #ff6b5e; --mark: #ffac7c; --code-bg: #202620; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.62 Sora, system-ui, sans-serif; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+nav.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; gap: 16px; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.03em; text-decoration: none; min-height: 24px; }
+.mark svg { flex: none; }
+nav.top .links { display: flex; gap: 6px; font-size: 14px; }
+nav.top .links a { text-decoration: none; padding: 8px 8px; min-height: 24px; }
+nav.top .links a:hover { text-decoration: underline; }
+
+.hero h1 { font-weight: 800; font-size: clamp(38px, 6.6vw, 92px); line-height: 1; letter-spacing: -.045em; margin: 22px 0 0; max-width: 15ch; }
+.hero .lede { max-width: 46ch; font-size: clamp(16px, 1.5vw, 18px); margin: 22px 0 0; color: var(--ink); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 30px 0 0; }
+.cmd { font: 500 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--film); color: #fff; padding: 15px 18px; border-radius: 4px; display: inline-flex; gap: 14px; align-items: center; }
+.cmd button { all: unset; cursor: pointer; color: var(--edge); font: inherit; padding: 8px 4px; }
+.cmd button:focus-visible { outline: 2px solid var(--edge); outline-offset: 4px; }
+.btn { display: inline-block; padding: 14px 18px; border: 2px solid var(--ink); border-radius: 4px; font-weight: 600; text-decoration: none; }
+.btn:hover { background: var(--ink); color: var(--paper); }
+
+/* The contact sheet */
+.sheet { margin: 56px 0 0; position: relative; }
+.strip { background: var(--film); padding: 26px 14px; position: relative; margin-bottom: 14px; }
+.strip::before, .strip::after { content: ""; position: absolute; left: 0; right: 0; height: 9px; background: repeating-linear-gradient(90deg, transparent 0 9px, #fff 9px 19px, transparent 19px 28px); opacity: .9; }
+.strip::before { top: 8px; } .strip::after { bottom: 8px; }
+.frames { display: grid; grid-template-columns: .5fr .5fr 1fr 1fr; gap: 10px; align-items: start; }
+.frame { position: relative; margin: 0; }
+.frame img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); object-fit: cover; object-position: top; background: #222; }
+.frame figcaption { color: var(--edge); font: 600 9px/1 Sora, sans-serif; letter-spacing: .1em; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frame.flag img { outline: 2px solid var(--pencil); outline-offset: 2px; }
+.pencil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pencil path { fill: none; stroke: #d42a20; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.note { position: absolute; z-index: 2; white-space: nowrap; font-family: "Caveat Brush", cursive; color: #d42a20; font-size: clamp(17px, 2vw, 25px); line-height: 1.05; transform: rotate(-3deg); background: #fff; padding: 4px 8px; box-shadow: 0 1px 0 var(--rule); }
+@media (prefers-reduced-motion: no-preference) {
+  .pencil path { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1.1s cubic-bezier(.6,.1,.3,1) forwards; }
+  .pencil path.second { animation-delay: .9s; }
+  .note { opacity: 0; animation: appear .4s ease-out 1.6s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes appear { to { opacity: 1; } }
+}
+.sheet-caption { color: var(--grey); font-size: 14px; margin: 4px 0 0; max-width: var(--measure); }
+
+section.block { padding: 96px 0 0; }
+section.block h2 { font-weight: 700; font-size: clamp(28px, 4vw, 46px); line-height: 1.08; letter-spacing: -.04em; margin: 0 0 22px; max-width: 20ch; }
+.prose { max-width: var(--measure); }
+.prose p { margin: 0 0 16px; }
+
+ol.steps { list-style: none; margin: 34px 0 0; padding: 0; border-top: 2px solid var(--ink); }
+ol.steps li { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--rule); align-items: baseline; counter-increment: step; }
+ol.steps li::before { content: counter(step); font-weight: 800; font-size: 30px; line-height: 1; letter-spacing: -.04em; }
+ol.steps b { display: block; font-size: 19px; margin-bottom: 4px; }
+ol.steps p { margin: 0; color: var(--grey); }
+ol.steps code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 10px 12px; display: block; border-radius: 3px; overflow-x: auto; white-space: pre; }
+
+.checks { columns: 2 280px; column-gap: 48px; margin: 28px 0 0; padding: 0; list-style: none; }
+.checks li { break-inside: avoid; padding: 12px 0 12px 46px; border-bottom: 1px solid var(--rule); position: relative; }
+.checks svg { position: absolute; left: 0; top: 13px; width: 30px; height: 30px; fill: none; color: var(--pencil); stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.checks b { display: block; }
+.checks span { color: var(--grey); font-size: 15px; }
+
+table { border-collapse: collapse; width: 100%; margin-top: 28px; font-size: 15px; }
+.table-scroll { overflow-x: auto; }
+th, td { text-align: left; padding: 13px 14px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th { border-bottom: 2px solid var(--ink); font-weight: 800; }
+td:first-child { color: var(--grey); }
+tbody td:nth-child(2) { font-weight: 700; }
+
+.cmds { font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 14px 16px; border-radius: 3px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: var(--measure); margin: 20px 0; }
+.cmds .c { color: var(--grey); }
+.install { margin: 96px 0 0; background: var(--film); color: #fff; padding: 56px 24px; }
+.install .inner { max-width: 1240px; margin: 0 auto; }
+.install h2 { font-weight: 800; font-size: clamp(34px, 6vw, 72px); line-height: 1; letter-spacing: -.045em; margin: 0 0 24px; }
+.install pre { font: 15px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; margin: 0; overflow-x: auto; }
+.install pre .c { color: #8d8d86; }
+.install p { color: #c9c9c2; max-width: var(--measure); }
+.install a { color: var(--edge); }
+footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  nav.top .links a:not(.gh) { display: none; }
+  .frames { grid-template-columns: 1fr 1fr; }
+  .frame.wide { grid-column: span 2; }
+  .strip { padding: 24px 10px; }
+  ol.steps li { grid-template-columns: 40px minmax(0, 1fr); }
+  ol.steps li code { grid-column: 2; }
+  .note { font-size: 18px; }
+}
+</style>
+<style>
+.doc { padding: 40px 0 0; }
+.doc h1 { font-weight: 800; font-size: clamp(34px, 5.4vw, 64px); line-height: 1.02; letter-spacing: -.045em; margin: 0 0 24px; max-width: 18ch; }
+.doc h2 { font-weight: 700; font-size: clamp(24px, 3vw, 34px); line-height: 1.1; letter-spacing: -.035em; margin: 64px 0 18px; max-width: 28ch; }
+.doc h3 { font-weight: 700; font-size: 19px; margin: 32px 0 10px; }
+.doc ul, .doc ol { max-width: var(--measure); padding-left: 22px; margin: 0 0 16px; }
+.doc li { margin: 0 0 8px; }
+.doc code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.doc pre { font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 14px 16px; border-radius: 3px; overflow-x: auto; max-width: var(--measure); margin: 0 0 18px; }
+.doc pre code { background: none; padding: 0; }
+.doc td:first-child { color: inherit; }
+.doc tbody td:nth-child(2) { font-weight: 400; }
+.doc table { margin-top: 12px; }
+.doc .back { font-size: 14px; color: var(--grey); }
+</style>
+</head>
+<body>
+<main>
+<div class="wrap">
+  <nav class="top" aria-label="Site">
+    <a class="mark" href="./" aria-label="Design Spine home">
+      <svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><rect x="0" y="0" width="5" height="26" fill="var(--mark)"/><rect x="8" y="0" width="14" height="6" fill="currentColor"/><rect x="8" y="10" width="14" height="6" fill="currentColor"/><rect x="8" y="20" width="14" height="6" fill="currentColor"/></svg>
+      Design Spine
+    </a>
+    <div class="links"><a href="./#how">How it works</a><a href="./#compare">Compare</a><a class="gh" href="https://github.com/forbiddenlink/design-spine">GitHub</a></div>
+  </nav>
+  <article class="doc">
+    <p class="back"><a href="./">Back to Design Spine</a></p>
+    <h1>Migrate from Lost Pixel to Design Spine</h1>
+    <div class="prose">
+    <p>The Lost Pixel GitHub repository is archived. Its last push was on 2026-04-22, and the last npm release, 3.22.0, shipped on 2024-11-14. The Lost Pixel site now shows a "Figma and Lost Pixel" announcement banner. This page does not say what will happen to Lost Pixel's hosted platform, because that is not public as far as we could verify. If you depend on the platform, ask Lost Pixel directly.</p>
+    <p>You can move without waiting for an answer. Design Spine runs on your machine, needs no account, and reads your existing Lost Pixel config to draft its first manifest.</p>
+    </div>
+
+    <h2>Who this is for</h2>
+    <ul>
+      <li>You use Lost Pixel's page shots (<code>pageShots</code>) to screenshot URLs of a running web app.</li>
+      <li>You want a local review step and a CI gate, and you are fine reviewing screens in a browser on your own machine.</li>
+      <li>Your app is a Next.js app, or at least a site that serves plain URLs. Route planning is built for Next.js, but the manifest works with any URL.</li>
+    </ul>
+    <p class="prose">It does not fit you if your coverage comes from Storybook, Ladle, Histoire or custom shots. Design Spine does not import those and has no story-level capture.</p>
+
+    <h2>Walkthrough</h2>
+    <p class="prose">From the project root, where your Lost Pixel config lives:</p>
+    <pre><code>npx spine import lost-pixel
+npx spine doctor
+npx spine capture --start "npm run start"
+npx spine review
+npx spine approve</code></pre>
+    <p class="prose">Design Spine runs on Bun. The npm package bundles Bun 1.3.13 for macOS, Linux and Windows on x64 and arm64. On other platforms, install Bun 1.3.13 or newer yourself.</p>
+
+    <h3>What the import reads</h3>
+    <p class="prose">The command looks for <code>lostpixel.config.ts</code>, <code>.js</code>, <code>.cjs</code> or <code>.mjs</code>, or the file you pass with <code>--config</code>. It executes that file, as Lost Pixel does, so only run it on a config you trust.</p>
+    <ul>
+      <li><code>pageShots.pages</code>: each entry needs a string <code>path</code> and <code>name</code>. An entry without both is skipped, with a note.</li>
+      <li><code>pageShots.baseUrl</code>, which becomes <code>baseUrl</code>. A Docker bridge address (<code>172.17.0.1</code>) is changed to <code>localhost</code>.</li>
+      <li><code>breakpoints</code> and <code>pageShots.breakpoints</code>, plus each page's own breakpoints and viewport width, merged into one shared list of viewports.</li>
+      <li><code>pageShots.mask</code> and each page's <code>mask</code>. Each selector becomes a comparison mask with the reason "Imported from Lost Pixel mask".</li>
+      <li><code>pageShots.pagesJsonUrl</code>, as a note only. The import does not fetch the URL. Save its JSON to a file and pass <code>--pages pages.json</code>.</li>
+    </ul>
+
+    <h3>How pages become routes</h3>
+    <ul>
+      <li>Pages that share a path become states of one route. A page alone on its path gets the state name <code>ideal</code>.</li>
+      <li>When several pages share a path, each state takes its page's name. Duplicate names get a numeric suffix.</li>
+      <li>A query string moves into the state's <code>query</code>. A #fragment is dropped, with a note.</li>
+    </ul>
+
+    <h3>What the import adds</h3>
+    <ul>
+      <li>A light and a dark theme, using the <code>prefers-color-scheme</code> media query. Every route is captured in both, so you get twice the tiles you had. If your app switches themes with a class or localStorage, edit <code>themes.method</code> in <code>design-spine.json</code>.</li>
+      <li>Animations disabled, and each tile captured up to 3 times to confirm it is stable.</li>
+      <li>Viewports of 390 and 1280 when your config has no breakpoints.</li>
+    </ul>
+
+    <h3>What is not imported</h3>
+    <ul>
+      <li>Storybook, Ladle, Histoire and custom shots. If the config has no <code>pageShots</code>, the import fails with an error. If it has both, only the page shots come over.</li>
+      <li>Your existing baselines. You capture fresh screenshots, review them and approve them. Your first approval run is your new baseline.</li>
+      <li>Per-page thresholds and per-page widths. Design Spine compares with one <code>spine diff --threshold</code>, and every route is captured at every width. The import prints a note for each.</li>
+      <li><code>waitBeforeScreenshot</code>. Set a <code>ready</code> selector on the state for whatever the page waits on.</li>
+      <li>Everything else in the config, including the global threshold, retries, timeouts, hooks and platform keys.</li>
+    </ul>
+    <p class="prose">Read the notes the command prints. Each one points at a setting you may need to adjust.</p>
+
+    <h3>After the import</h3>
+    <ol>
+      <li>Run <code>spine doctor</code>. It validates the manifest and lists unfinished coverage without opening a browser.</li>
+      <li>Run <code>spine capture --start "npm run start"</code>, or start your app yourself and pass <code>--base</code>.</li>
+      <li>Run <code>spine review</code>, open the contact sheet, and approve or reject each tile.</li>
+      <li>Run <code>spine approve</code>, then commit <code>design-spine.json</code> and <code>.design-spine/baselines/</code>.</li>
+      <li>From then on, <code>spine diff</code> compares a new capture with those baselines.</li>
+    </ol>
+
+    <h2>Config mapping</h2>
+    <div class="table-scroll"><table><thead><tr><th>Lost Pixel option</th><th>Design Spine equivalent</th><th>Imported?</th></tr></thead><tbody>
+<tr><td><code>pageShots.pages[].path</code></td><td>Route path, with a ?query moved to the state's query</td><td>Yes</td></tr>
+<tr><td><code>pageShots.pages[].name</code></td><td>State name, or ideal when the page is alone on its path</td><td>Yes</td></tr>
+<tr><td><code>pageShots.baseUrl</code></td><td>baseUrl in design-spine.json, or spine capture --base</td><td>Yes</td></tr>
+<tr><td><code>pageShots.pagesJsonUrl</code></td><td>Save the JSON, then spine import lost-pixel --pages file.json</td><td>Note only</td></tr>
+<tr><td>breakpoints, pageShots.breakpoints</td><td>viewports</td><td>Yes</td></tr>
+<tr><td>Page breakpoints, viewport.width</td><td>Added to the shared viewports</td><td>Yes, with a note</td></tr>
+<tr><td>Page viewport.height</td><td>Not read. Only the width is used</td><td>No</td></tr>
+<tr><td>pageShots.mask, page mask</td><td>State masks, each with a selector and a reason</td><td>Yes</td></tr>
+<tr><td>Page threshold</td><td>Not supported per route. One spine diff --threshold applies to the run</td><td>Note only</td></tr>
+<tr><td>Global threshold</td><td>spine diff --threshold (default 0.002) and --pixel-threshold (default 0.1). The units differ, so tune by running it</td><td>No</td></tr>
+<tr><td><code>waitBeforeScreenshot</code></td><td>State ready selector, or capture.clock for time-dependent pages</td><td>Note only</td></tr>
+<tr><td><code>beforeScreenshot</code></td><td>State steps (for example a click) and initScripts (localStorage). Arbitrary code is not supported</td><td>No</td></tr>
+<tr><td>Login or cookies in a hook</td><td>State storageState file, or initScripts</td><td>No</td></tr>
+<tr><td><code>filterShot</code></td><td>spine capture --routes /a,/b, or exclude with a reason in the manifest</td><td>No</td></tr>
+<tr><td>storybookShots, ladleShots, histoireShots</td><td>Not supported</td><td>No</td></tr>
+<tr><td><code>customShots</code></td><td>Not supported</td><td>No</td></tr>
+<tr><td>flakynessRetries, waitBetweenFlakynessRetries</td><td>capture.stabilityAttempts (captures each tile repeatedly to check it is stable)</td><td>No</td></tr>
+<tr><td><code>shotConcurrency</code></td><td>spine capture --concurrency</td><td>No</td></tr>
+<tr><td>imagePathBaseline, imagePathCurrent, imagePathDifference</td><td>Fixed layout under .design-spine/ (baselines/, runs/, latest)</td><td>No</td></tr>
+<tr><td><code>failOnDifference</code></td><td>spine diff exits 1 on drift. Use --allow-subtle to report faint color shifts without failing</td><td>No</td></tr>
+<tr><td><code>generateOnly</code></td><td>spine capture alone</td><td>No</td></tr>
+<tr><td>lostPixelProjectId, apiKey, platform mode</td><td>Not applicable. Nothing is uploaded</td><td>No</td></tr>
+<tr><td>browser, timeouts and other Playwright settings</td><td>Chromium through Playwright, pinned by the Design Spine version</td><td>No</td></tr>
+</tbody></table></div>
+    <p class="prose" style="margin-top:16px">If a Lost Pixel option is missing from this table, assume it has no equivalent and check the <a href="https://github.com/forbiddenlink/design-spine/blob/main/docs/USAGE.md">usage reference</a>.</p>
+
+    <h2>CI: swap the action</h2>
+    <p class="prose">Replace your Lost Pixel step with the Design Spine action. Keep the step that starts your app. Before, roughly:</p>
+    <pre><code>- uses: lost-pixel/lost-pixel@v3.22.0
+  env:
+    LOST_PIXEL_API_KEY: ${{ secrets.LOST_PIXEL_API_KEY }}</code></pre>
+    <p class="prose">After:</p>
+    <pre><code>- run: npm run build &amp;&amp; (npm start &amp;) &amp;&amp; npx wait-on http://localhost:3000
+- uses: forbiddenlink/design-spine@v0.3.0
+  with:
+    base-url: http://localhost:3000</code></pre>
+    <ol>
+      <li>Delete the <code>LOST_PIXEL_API_KEY</code> secret if you no longer use the platform.</li>
+      <li>Commit <code>design-spine.json</code> and <code>.design-spine/baselines/</code>. Baselines live in your repository, not on a server.</li>
+      <li>Capture your baselines with <code>spine capture --docker</code>. The action captures in the same pinned Linux image by default, so a baseline approved on your laptop matches CI.</li>
+      <li>Optional inputs: <code>comment: "true"</code> posts one sticky pull request comment, <code>commit-status: "true"</code> posts a status you can require in branch protection, and <code>require-baselines: "true"</code> fails when a screen has no baseline.</li>
+    </ol>
+    <p class="prose">The job fails when any screen differs from its approved baseline, and uploads the captures and a single offline HTML report so a reviewer does not unzip anything.</p>
+
+    <h2>Honest differences</h2>
+    <ul>
+      <li><b>Page shots only.</b> If most of your coverage is Storybook or custom shots, Design Spine will not replace it. Keep another tool for component-level checks.</li>
+      <li><b>Approval is a person, not a platform.</b> Review happens in a local browser UI, and approval is recorded in files you commit. There is no hosted dashboard, no shared review link and no per-reviewer accounts. The offline report is what you can share.</li>
+      <li><b>Everything is local.</b> Screenshots are never uploaded. Nothing keeps your history for you: prune old runs with <code>spine prune</code> and keep baselines in git.</li>
+      <li><b>More tiles than you had.</b> Each route is captured at every viewport and in both themes. Expect a larger first review, then small ones.</li>
+      <li><b>Extra checks.</b> Capture also flags horizontal overflow, console and page errors, broken images, blank regions and failed requests. You may see findings on screens Lost Pixel passed.</li>
+      <li><b>Different comparison.</b> Design Spine compares per pixel with a tolerance and can fail on a faint color shift it calls "subtle". Its numbers will not line up with Lost Pixel's threshold, so expect to tune.</li>
+      <li><b>Chromium only, and Bun underneath.</b> Windows is not verified.</li>
+    </ul>
+    <p class="prose">The full guide, in Markdown, is <a href="https://github.com/forbiddenlink/design-spine/blob/main/docs/migrate-from-lost-pixel.md">docs/migrate-from-lost-pixel.md</a>.</p>
+  </article>
+  <footer><span>Design Spine</span><span>Built by Elizabeth Stein</span></footer>
+</div>
+</main>
+</body>
+</html>
