@@ -96,7 +96,9 @@ export async function planAction(raw: PlanOptions): Promise<void> {
         throw new Error(
           'Found a pages/ router. The pages router is not supported yet; Design Spine reads the app/ router.',
         )
-      throw new Error('No app/ or src/app/ directory found. Pass --app <dir>.')
+      throw new Error(
+        'No app/ or src/app/ directory found, so there are no Next.js routes to scan. For any other framework, pass --sitemap <url> to read routes from a sitemap, or write design-spine.json by hand with baseUrl and routes (spine init writes a one-route starter). For an app router in another folder, pass --app <dir>.',
+      )
     }
     const all = scanRoutes(appDir)
     const unsafe = [...all.static, ...all.dynamic].filter((r) => !isManifestSafeRoute(r))
