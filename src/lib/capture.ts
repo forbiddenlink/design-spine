@@ -684,6 +684,7 @@ async function captureTile(
       page.screenshot({
         fullPage: true,
         animations: manifest.capture?.animations ?? 'allow',
+        style: HIDE_DEV_TOOLBARS,
         timeout: 10000,
       })
     let buf = await screenshot()
@@ -813,6 +814,15 @@ export interface CaptureOptions {
  * stopped dev server does not produce a run of failed tiles that replaces the last good "latest".
  * Any HTTP response counts, including 404 or 500: the app is up and its pages are judged per tile.
  */
+/**
+ * Framework dev-server toolbars (the Next.js "N" badge, Astro's toolbar, Nuxt DevTools) appear in a
+ * dev capture and not in a production one, so a baseline approved from `next dev` failed every
+ * later diff against `next start` at the badge. Hidden for the screenshot only; a runtime error
+ * these overlays would show is still recorded in pageErrors and consoleErrors.
+ */
+export const HIDE_DEV_TOOLBARS =
+  'nextjs-portal, astro-dev-toolbar, #nuxt-devtools-container { visibility: hidden !important; }'
+
 export async function assertReachable(baseUrl: string, timeoutMs = 10000): Promise<void> {
   try {
     await fetch(baseUrl, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) })
