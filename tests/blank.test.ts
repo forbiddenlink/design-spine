@@ -58,4 +58,10 @@ describe('findBlankBoxes', () => {
     const busy = { x: 200, y: 0, w: 180, h: 150 }
     expect(findBlankBoxes(p, [flat, busy])).toEqual([flat])
   })
+  it('skips flat strips much wider than tall, such as a section spacer', () => {
+    const p = solid(1280, 1000, [250, 250, 250])
+    const spacer = { x: 78, y: 811, w: 1124, h: 89 }
+    const emptyCard = { x: 78, y: 100, w: 600, h: 300 }
+    expect(findBlankBoxes(p, [spacer, emptyCard])).toEqual([emptyCard])
+  })
 })
