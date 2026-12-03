@@ -410,6 +410,25 @@ describe('first-run ergonomics', () => {
     expect(result.text).toContain('unfinished')
     expect(result.text).not.toContain('Run ')
   })
+  it('init without an app/ router writes a one-route starter at the dev server port', () => {
+    const dir = project({
+      'src/main.ts': '',
+      'package.json': JSON.stringify({ scripts: { dev: 'vite' } }),
+    })
+    const result = command(['init', '--no-capture'], dir)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('home page only, at http://localhost:5173')
+    expect(result.text).toContain('2. doctor')
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.baseUrl).toBe('http://localhost:5173')
+    expect(manifest.routes).toEqual([{ path: '/', states: [{ name: 'ideal' }] }])
+  })
+  it('plan without an app/ router names the sitemap and hand-written options', () => {
+    const result = command(['plan'], project({ 'src/main.ts': '' }))
+    expect(result.status).toBe(2)
+    expect(result.text).toContain('--sitemap <url>')
+    expect(result.text).toContain('by hand')
+  })
   it('plan says the pages router is unsupported', () => {
     const result = command(['plan'], project({ 'pages/index.tsx': page }))
     expect(result.status).toBe(2)

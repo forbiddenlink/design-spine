@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectStartCommand, packageManagerFor } from '../src/lib/init.ts'
+import { detectStartCommand, devServerPort, packageManagerFor } from '../src/lib/init.ts'
 
 describe('packageManagerFor', () => {
   it.each([
@@ -32,5 +32,18 @@ describe('detectStartCommand', () => {
   })
   it('ignores non-string scripts', () => {
     expect(detectStartCommand({ dev: 3, start: 'x' } as never, [])).toBe('npm run start')
+  })
+})
+
+describe('devServerPort', () => {
+  it.each([
+    [{ dev: 'vite' }, 5173],
+    [{ dev: 'vite --host' }, 5173],
+    [{ dev: 'astro dev' }, 4321],
+    [{ start: 'ng serve' }, 4200],
+    [{ dev: 'next dev' }, 3000],
+    [undefined, 3000],
+  ])('%j -> %i', (scripts, port) => {
+    expect(devServerPort(scripts)).toBe(port)
   })
 })
