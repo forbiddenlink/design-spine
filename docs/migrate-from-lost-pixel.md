@@ -94,13 +94,13 @@ Read the notes the command prints. Each one points at a setting you may need to 
 | `filterShot` | `spine capture --routes /a,/b`, or `exclude` with a reason in the manifest | No |
 | `storybookShots`, `ladleShots`, `histoireShots` | Not supported | No |
 | `customShots` | Not supported | No |
-| `flakynessRetries`, `waitBetweenRetries` | `capture.stabilityAttempts` (captures each tile repeatedly to check it is stable) | No |
+| `flakynessRetries`, `waitBetweenFlakynessRetries` | `capture.stabilityAttempts` (captures each tile repeatedly to check it is stable) | No |
 | `shotConcurrency` | `spine capture --concurrency` | No |
 | `imagePathBaseline`, `imagePathCurrent`, `imagePathDifference` | Fixed layout under `.design-spine/` (`baselines/`, `runs/`, `latest`) | No |
 | `failOnDifference` | `spine diff` exits 1 on drift. Use `--allow-subtle` to report faint color shifts without failing | No |
 | `generateOnly` | `spine capture` alone | No |
 | `lostPixelProjectId`, `apiKey`, platform mode | Not applicable. Nothing is uploaded | No |
-| `browser`, `timeout` and other Playwright settings | Chromium through Playwright, pinned by the Design Spine version | No |
+| `browser`, `timeouts` and other Playwright settings | Chromium through Playwright, pinned by the Design Spine version | No |
 
 If a Lost Pixel option is missing from this table, assume it has no equivalent and check [docs/USAGE.md](USAGE.md).
 
@@ -111,7 +111,7 @@ Replace your Lost Pixel step with the Design Spine action. Keep the step that st
 Before, roughly:
 
 ```yaml
-- uses: Lost-Pixel/lost-pixel@v3.22.0
+- uses: lost-pixel/lost-pixel@v3.22.0
   env:
     LOST_PIXEL_API_KEY: ${{ secrets.LOST_PIXEL_API_KEY }}
 ```
