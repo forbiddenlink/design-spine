@@ -49,6 +49,13 @@ const server = createServer((_req, res) => {
       <main><section id="wide"><div class="row"><div class="card">a</div><div class="card too-wide extra" style="width:700px;height:40px;background:#ddd">b</div></div></section></main></body></html>`)
     return
   }
+  if (_req.url === '/dev-badge') {
+    res.end(`<html><body style="margin:0;background:#fff"><h1>Dev server</h1>
+      <nextjs-portal><div style="position:fixed;left:16px;bottom:16px;width:40px;height:40px;background:#f00"></div></nextjs-portal>
+      <astro-dev-toolbar><div style="position:fixed;right:16px;bottom:16px;width:40px;height:40px;background:#f00"></div></astro-dev-toolbar>
+      </body></html>`)
+    return
+  }
   if (_req.url === '/consent') {
     res.end(`<html><body><h1>Consent</h1><div id="cookie" style="position:fixed;bottom:0;left:0;right:0;height:300px;background:#ccc">Cookies</div>
       <script>if (localStorage.getItem('consent')) document.getElementById('cookie').remove()</script></body></html>`)
@@ -305,6 +312,26 @@ it('warns about large fixed overlays but not slim top headers, without flagging 
   expect(plain?.warnings?.some((w) => w.includes('overlay'))).toBeFalsy()
   // A warning alone never flags a tile: same verdict as the overlay-free page.
   expect(overlay && isFlagged(overlay)).toBe(plain && isFlagged(plain))
+}, 60000)
+
+it('hides framework dev toolbars so dev and production captures match', async () => {
+  const result = await runCapture({
+    root,
+    baseUrl: base,
+    concurrency: 1,
+    manifest: {
+      baseUrl: base,
+      viewports: [390],
+      themes: { light: 'light', dark: 'dark', method: 'media' },
+      routes: [{ path: '/dev-badge', states: [{ name: 'ideal' }] }],
+    },
+  })
+  const tile = result.run.tiles.find((t) => t.theme === 'light') as Tile
+  const png = PNG.sync.read(readFileSync(join(result.dir, tile.file)))
+  let red = 0
+  for (let i = 0; i < png.data.length; i += 4)
+    if ((png.data[i] as number) > 200 && (png.data[i + 1] as number) < 60) red++
+  expect(red).toBe(0)
 }, 60000)
 
 it('waits and retries the navigation once after an HTTP 429', async () => {
