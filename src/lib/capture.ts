@@ -10,8 +10,16 @@ import { sha256 } from './hash.ts'
 import { fingerprint, validateManifest } from './manifest.ts'
 import { routeSlug, tileFilename, tileId } from './names.ts'
 import { redactUrls, safeUrl } from './redact.ts'
+import { carryReview } from './review.ts'
 import { fillParams } from './routes.ts'
-import { createRunDirectory, setLatest, writeJson } from './runs.ts'
+import {
+  createRunDirectory,
+  loadReview,
+  loadRun,
+  resolveRunDir,
+  setLatest,
+  writeJson,
+} from './runs.ts'
 import type {
   Box,
   CoverageEntry,
@@ -825,6 +833,7 @@ export async function runCapture(
   if (!jobs.length)
     throw new Error('No capturable tiles (all states are todo, or routes filter matched nothing).')
   await assertReachable(manifest.baseUrl)
+  const previous = previousReviewed(opts.root)
   const startedAt = new Date()
   const dir = createRunDirectory(opts.root, startedAt)
   const id = basename(dir)
@@ -863,8 +872,30 @@ export async function runCapture(
     provenance: captureProvenance(opts.root, manifest, browser.version()),
   }
   writeJson(join(dir, 'run.json'), run)
+  if (previous) {
+    const carried = carryReview(previous.tiles, previous.review, tiles)
+    const count = Object.keys(carried.tiles).length
+    if (count) {
+      writeJson(join(dir, 'review.json'), carried)
+      opts.log?.(`Kept ${count} review decision(s) from ${previous.id} for unchanged screenshots.`)
+    }
+  }
   setLatest(opts.root, id)
   return { run, dir, skipped }
+}
+
+/** The latest run's tiles and decisions, or null when there is none or its files are unreadable. */
+function previousReviewed(
+  root: string,
+): { id: string; tiles: Tile[]; review: ReturnType<typeof loadReview> } | null {
+  try {
+    const dir = resolveRunDir(root, 'latest')
+    const review = loadReview(dir)
+    if (!Object.keys(review.tiles).length) return null
+    return { id: basename(dir), tiles: loadRun(dir).tiles, review }
+  } catch {
+    return null
+  }
 }
 
 /**
