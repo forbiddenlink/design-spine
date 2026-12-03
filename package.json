@@ -1,6 +1,7 @@
 {
   "name": "design-spine",
   "version": "0.3.0",
+  "mcpName": "io.github.forbiddenlink/design-spine",
   "description": "Screenshot every route and state of your Next.js app, then approve each screen by eye. Local, no account.",
   "license": "MIT",
   "author": "Elizabeth Stein",

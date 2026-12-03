@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "spine": {
+      "command": "npx",
+      "args": ["-y", "design-spine", "mcp"]
+    }
+  }
+}

@@ -120,6 +120,24 @@ The import notes anything without an exact equivalent, such as per-page threshol
 
 For the full walkthrough, a config mapping table and the CI swap, see [docs/migrate-from-lost-pixel.md](docs/migrate-from-lost-pixel.md) or the [web version](https://design-spine.vercel.app/lost-pixel.html).
 
+## Use with Claude Code
+
+Design Spine ships as a Claude Code plugin. It adds a skill that runs a check after you change UI, and registers the read-only MCP server (`npx -y design-spine mcp`) so Claude can read the latest run.
+
+```text
+/plugin marketplace add forbiddenlink/design-spine
+/plugin install design-spine@design-spine
+```
+
+Or from your shell:
+
+```bash
+claude plugin marketplace add forbiddenlink/design-spine
+claude plugin install design-spine@design-spine
+```
+
+The skill runs as `/design-spine:design-spine`, and Claude also loads it on its own when you change UI in a project that has `design-spine.json`. The skill never approves screens for you; approval stays in `spine review`. To register only the MCP server, without the plugin, run `claude mcp add spine -- spine mcp`.
+
 ## Commands
 
 | Command | What it does |
