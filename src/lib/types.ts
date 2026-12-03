@@ -162,6 +162,38 @@ export interface ReviewEntry {
   anchor?: { x: number; y: number; imageHash: string }
 }
 
+/** A pinned note location as handed to an agent. `stale` means the screenshot changed after pinning. */
+export interface HandoffAnchor {
+  x: number
+  y: number
+  stale: boolean
+}
+
+export interface HandoffTile {
+  id: string
+  route: string
+  state: string
+  viewport: number
+  theme: 'light' | 'dark'
+  /** `reject` is a reviewer's decision; `pending` is an undecided tile with automatic findings. */
+  decision: 'reject' | 'pending'
+  /** Absolute path of the captured screenshot. */
+  screenshot: string
+  note: string
+  anchor: HandoffAnchor | null
+  findings: string[]
+  /** Absolute path of the approved baseline, or null when none exists. */
+  baseline: string | null
+  /** Cropped PNG around the anchor, present only when `--crop` wrote one. */
+  crop?: string
+}
+
+export interface HandoffBrief {
+  runId: string
+  includeFlagged: boolean
+  tiles: HandoffTile[]
+}
+
 export interface ReviewFile {
   tiles: Record<string, ReviewEntry>
 }

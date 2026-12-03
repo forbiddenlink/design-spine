@@ -6,6 +6,7 @@ import { registerCritique } from './commands/critique.ts'
 import { registerDiff } from './commands/diff.ts'
 import { registerDoctor } from './commands/doctor.ts'
 import { registerFleet } from './commands/fleet.ts'
+import { registerHandoff } from './commands/handoff.ts'
 import { registerImport } from './commands/import.ts'
 import { registerInit } from './commands/init.ts'
 import { registerLint } from './commands/lint.ts'
@@ -26,6 +27,7 @@ const program = new Command('spine')
 
 registerInit(program)
 registerReport(program)
+registerHandoff(program)
 registerDoctor(program)
 registerPlan(program)
 registerCapture(program)
