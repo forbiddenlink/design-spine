@@ -118,6 +118,8 @@ npx spine capture --start "npm run start"
 
 The import notes anything without an exact equivalent, such as per-page thresholds. Storybook and custom shots are not imported.
 
+For the full walkthrough, a config mapping table and the CI swap, see [docs/migrate-from-lost-pixel.md](docs/migrate-from-lost-pixel.md) or the [web version](https://design-spine.vercel.app/lost-pixel.html).
+
 ## Commands
 
 | Command | What it does |
