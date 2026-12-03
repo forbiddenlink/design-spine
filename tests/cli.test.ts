@@ -428,7 +428,7 @@ describe('first-run ergonomics', () => {
     expect(result.status).toBe(2)
     expect(result.text).toContain('--sitemap <url>')
     expect(result.text).toContain('by hand')
-||||||| parent of 3683b6d (docs(cli): make --help say what the tool does and list commands in workflow order)
+  })
   it('help says which frameworks are scanned and lists commands in workflow order', () => {
     const result = command(['--help'], project({}))
     expect(result.status).toBe(0)
