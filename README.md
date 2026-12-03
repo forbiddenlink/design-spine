@@ -68,6 +68,24 @@ Set `"capture": { "stress": ["long-text", "rtl", "zoom-200"] }` to also capture 
 
 `spine doctor` lists every state you have not made capturable yet, so missing coverage stays visible instead of silently passing.
 
+## Hand off fixes
+
+Rejected screens and their pinned notes turn into a brief an agent can act on:
+
+```bash
+spine handoff | claude -p "Fix these"        # Markdown brief to stdout
+spine handoff --format json                  # same data, machine-readable
+spine handoff --out fixes.md --crop          # also writes fixes-crops/<tile>.png, 400x300 around each pin
+spine handoff --include-flagged              # add pending screens with automatic findings
+spine handoff --pr 42                        # post or update one comment on pull request 42
+```
+
+Each screen lists route, state, viewport, theme, screenshot path, your note, the pinned x and y in image pixels, automatic findings and the baseline path when one exists. A pin whose screenshot changed after you placed it is marked **STALE** instead of being dropped, and gets no crop. `--out` follows the same overwrite rule as `report`: pass `--force` to replace a file.
+
+`--pr` needs `gh` installed and logged in. It marks its comment with `<!-- design-spine-handoff -->` and edits that comment on later runs, so a pull request keeps one. It references screenshots by local path and uploads no images.
+
+MCP clients get the same data from `spine_rejections` (read-only, optional `includeFlagged`), and `spine_list_tiles` now includes each tile's `note` and `anchor`.
+
 ## Gate CI on approved screens
 
 ```bash
@@ -131,6 +149,7 @@ The import notes anything without an exact equivalent, such as per-page threshol
 | `approve` | Promotes approved tiles to baselines |
 | `diff` | Compares a run with baselines; `--strict` requires complete approved evidence |
 | `report` | Self-contained HTML record of a review |
+| `handoff` | Fix brief (Markdown or JSON) from rejected screens and pinned notes; `--pr` posts it as a PR comment |
 | `lint` | Ratchet on arbitrary Tailwind values such as `w-[37px]` |
 | `status` | Writes `.design-spine/status.json` for dashboards |
 | `prune` | Deletes old runs, keeping the newest, `latest` and all baselines |

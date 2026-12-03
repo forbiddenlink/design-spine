@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import { anchorOf, buildHandoff } from './lib/handoff.ts'
 import { loadReview, loadRun, resolveRunDir, runIdOf, summarizeRun } from './lib/runs.ts'
 import type { Box, ReviewFile, RunRecord } from './lib/types.ts'
 
@@ -54,8 +55,16 @@ export function spineListTiles(root: string, status?: TileStatus) {
       imagePath: join(dir, t.file),
       imageHash: t.imageHash ?? null,
       status: statusOf(review, t.id),
+      note: review.tiles[t.id]?.note ?? '',
+      anchor: anchorOf(dir, t, review.tiles[t.id]?.anchor),
     }))
     .filter((row) => !status || row.status === status)
+}
+
+/** Same brief as `spine handoff --format json`: rejected tiles, optionally plus flagged pending ones. */
+export function spineRejections(root: string, includeFlagged = false) {
+  const { dir, run, review } = latest(root)
+  return buildHandoff({ root, dir, run, review, includeFlagged })
 }
 
 const REASONS: Record<string, string> = {
@@ -131,6 +140,17 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   },
+  {
+    name: 'spine_rejections',
+    description:
+      'Rejected tiles of the latest run as a fix brief: route, state, viewport, theme, screenshot path, reviewer note, pinned anchor {x, y, stale} in image pixels (stale: the screenshot changed since the note was pinned), automatic findings and the baseline path (null when none). Same JSON as `spine handoff --format json`. Optional includeFlagged also adds pending tiles with automatic findings. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: { includeFlagged: { type: 'boolean' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  },
 ]
 
 const ok = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data) }] })
@@ -161,6 +181,12 @@ export function createSpineMcpServer(root: string): Server {
           const run = args.run
           if (run !== undefined && typeof run !== 'string') return err('run must be a string')
           return ok(spineChangedTiles(root, run))
+        }
+        case 'spine_rejections': {
+          const includeFlagged = args.includeFlagged
+          if (includeFlagged !== undefined && typeof includeFlagged !== 'boolean')
+            return err('includeFlagged must be a boolean')
+          return ok(spineRejections(root, includeFlagged))
         }
         default:
           return err(`Unknown tool: ${req.params.name}`)

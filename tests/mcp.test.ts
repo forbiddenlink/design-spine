@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ReviewFile, RunRecord, Tile } from '../src/lib/types.ts'
+import type { HandoffBrief, ReviewFile, RunRecord, Tile } from '../src/lib/types.ts'
 import { createSpineMcpServer } from '../src/mcp.ts'
 
 const HASH = 'a'.repeat(64)
@@ -48,7 +48,12 @@ function project(): { root: string; runDir: string } {
   const review: ReviewFile = {
     tiles: {
       a: { decision: 'approve', note: '', updatedAt: '2026-11-01T11:00:00Z' },
-      b: { decision: 'reject', note: 'clipped', updatedAt: '2026-11-01T11:00:00Z' },
+      b: {
+        decision: 'reject',
+        note: 'clipped',
+        updatedAt: '2026-11-01T11:00:00Z',
+        anchor: { x: 10, y: 20, imageHash: HASH },
+      },
       c: { decision: null, note: 'maybe', updatedAt: '2026-11-01T11:00:00Z' },
     },
   }
@@ -85,12 +90,13 @@ const json = <T = Record<string, unknown>>(r: unknown): T => {
 }
 
 describe('spine mcp tool list', () => {
-  it('exposes exactly the three read-only tools', async () => {
+  it('exposes exactly the four read-only tools', async () => {
     const client = await connect(project().root)
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
       'spine_changed_tiles',
       'spine_list_tiles',
+      'spine_rejections',
       'spine_status',
     ])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(true)
@@ -150,8 +156,16 @@ describe('spine_list_tiles', () => {
       imagePath: join(runDir, 'a.png'),
       imageHash: HASH,
       status: 'approved',
+      note: '',
+      anchor: null,
     })
-    expect(rows[1]).toMatchObject({ id: 'b', status: 'rejected', imageHash: null })
+    expect(rows[1]).toMatchObject({
+      id: 'b',
+      status: 'rejected',
+      imageHash: null,
+      note: 'clipped',
+      anchor: { x: 10, y: 20, stale: true },
+    })
     expect(rows[2]).toMatchObject({ id: 'c', status: 'pending' })
     expect(rows[3]).toMatchObject({ id: 'd', status: 'pending' })
   })
@@ -171,6 +185,46 @@ describe('spine_list_tiles', () => {
   it('rejects an unknown status filter', async () => {
     const client = await connect(project().root)
     const r = await client.callTool({ name: 'spine_list_tiles', arguments: { status: 'bogus' } })
+    expect(r.isError).toBe(true)
+  })
+})
+
+describe('spine_rejections', () => {
+  it('returns the handoff brief for rejected tiles, with the stale anchor flagged', async () => {
+    const { root, runDir } = project()
+    const client = await connect(root)
+    const brief = json<HandoffBrief>(
+      await client.callTool({ name: 'spine_rejections', arguments: {} }),
+    )
+    expect(brief.runId).toBe('run-1')
+    expect(brief.tiles.map((t) => t.id)).toEqual(['b'])
+    expect(brief.tiles[0]).toMatchObject({
+      route: '/dash',
+      state: 'empty',
+      theme: 'dark',
+      decision: 'reject',
+      note: 'clipped',
+      screenshot: join(runDir, 'b.png'),
+      anchor: { x: 10, y: 20, stale: true },
+      findings: ['1 console error'],
+    })
+  })
+
+  it('adds flagged pending tiles with includeFlagged', async () => {
+    const client = await connect(project().root)
+    const brief = json<HandoffBrief>(
+      await client.callTool({ name: 'spine_rejections', arguments: { includeFlagged: true } }),
+    )
+    expect(brief.tiles.map((t) => t.id)).toEqual(['b'])
+    expect(brief.includeFlagged).toBe(true)
+  })
+
+  it('rejects a non-boolean includeFlagged', async () => {
+    const client = await connect(project().root)
+    const r = await client.callTool({
+      name: 'spine_rejections',
+      arguments: { includeFlagged: 'yes' },
+    })
     expect(r.isError).toBe(true)
   })
 })

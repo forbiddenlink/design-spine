@@ -67,6 +67,77 @@ describe('release version', () => {
   })
 })
 
+describe('spine handoff', () => {
+  const hroot = mkdtempSync(join(tmpdir(), 'spine-cli-handoff-'))
+  afterAll(() => rmSync(hroot, { recursive: true, force: true }))
+  const hrun = join(hroot, '.design-spine/runs/r1')
+  mkdirSync(hrun, { recursive: true })
+  const shot = (() => {
+    const png = new PNG({ width: 800, height: 600 })
+    png.data.fill(255)
+    return PNG.sync.write(png)
+  })()
+  writeFileSync(join(hrun, 't.png'), shot)
+  const hash = createHash('sha256').update(shot).digest('hex')
+  writeFileSync(
+    join(hrun, 'run.json'),
+    JSON.stringify({
+      id: 'r1',
+      tiles: [
+        {
+          id: 't',
+          file: 't.png',
+          route: '/pricing',
+          state: 'ideal',
+          viewport: 1280,
+          theme: 'light',
+          status: 200,
+        },
+      ],
+    }),
+  )
+  writeFileSync(
+    join(hrun, 'review.json'),
+    JSON.stringify({
+      tiles: {
+        t: {
+          decision: 'reject',
+          note: 'Heading clipped',
+          updatedAt: '',
+          anchor: { x: 400, y: 300, imageHash: hash },
+        },
+      },
+    }),
+  )
+
+  it('prints the Markdown brief to stdout by default', () => {
+    const result = command(['handoff', '--run', 'r1'], hroot)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('# Fix 1 rejected screen')
+    expect(result.text).toContain('Heading clipped')
+  })
+
+  it('prints JSON and refuses to overwrite --out without --force', () => {
+    const json = command(['handoff', '--run', 'r1', '--format', 'json'], hroot)
+    expect(JSON.parse(json.text).tiles[0]).toMatchObject({ id: 't', anchor: { stale: false } })
+    const out = join(hroot, 'brief.md')
+    expect(command(['handoff', '--run', 'r1', '--out', out, '--crop'], hroot).status).toBe(0)
+    expect(existsSync(join(hroot, 'brief-crops/t.png'))).toBe(true)
+    expect(readFileSync(out, 'utf8')).toContain('brief-crops/t.png')
+    const again = command(['handoff', '--run', 'r1', '--out', out], hroot)
+    expect(again.status).toBe(2)
+    expect(again.text).toContain('--force')
+    expect(command(['handoff', '--run', 'r1', '--out', out, '--force'], hroot).status).toBe(0)
+  })
+
+  it('rejects --crop without --out and --pr with --format json', () => {
+    expect(command(['handoff', '--run', 'r1', '--crop'], hroot).status).toBe(2)
+    expect(command(['handoff', '--run', 'r1', '--pr', '3', '--format', 'json'], hroot).status).toBe(
+      2,
+    )
+  })
+})
+
 describe('CLI input contracts', () => {
   it.each(['NaN', 'Infinity', '-1', '1.1', 'oops'])(
     'rejects invalid diff threshold %s before writing results',
