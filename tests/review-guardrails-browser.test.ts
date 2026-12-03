@@ -219,6 +219,7 @@ it('keeps filters in the URL across a reload', async () => {
   page.setDefaultTimeout(5000)
   await page.goto(url)
   await page.getByText('Comparison ready', { exact: false }).waitFor()
+  await page.locator('#toggle-filters').click()
   await page.locator('#f-flagged').click()
   await page.locator('#search').fill('wide')
   // page.url() trails history.replaceState; read the address the page itself sees.

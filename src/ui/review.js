@@ -663,6 +663,7 @@ function updateCoverageDecisions() {
 $('#report').addEventListener('click', () => {
   if (!$('#report').disabled) location.href = apiPath('/api/report')
 })
+let filtersOpenedForUrl = false
 function renderStats() {
   const activeFilters = [
     state.status,
@@ -675,6 +676,10 @@ function renderStats() {
     state.onlyUnreviewed,
   ].filter(Boolean).length
   $('#toggle-filters').textContent = activeFilters ? `Filters (${activeFilters} active)` : 'Filters'
+  if (activeFilters && !filtersOpenedForUrl) {
+    filtersOpenedForUrl = true
+    setFiltersExpanded(true)
+  }
   const tiles = state.run.tiles
   const n = (fn) => tiles.filter(fn).length
   const stats = $('#stats')
@@ -705,6 +710,20 @@ function renderStats() {
     ' reviewed' +
     (tiles.length && reviewed === tiles.length ? ' · Captured evidence reviewed' : '')
   $('#percent').textContent = `${tiles.length ? Math.round((reviewed / tiles.length) * 100) : 0}%`
+  const approvedCount = n((t) => decision(t) === 'approve')
+  const done = tiles.length > 0 && reviewed === tiles.length
+  $('#next-step').hidden = !done
+  if (done) {
+    const text = $('#next-step-text')
+    text.replaceChildren(
+      ...(approvedCount
+        ? [
+            `Save the ${approvedCount} approved screen${approvedCount === 1 ? '' : 's'} as baselines: run `,
+            el('code', null, 'npx spine approve'),
+          ]
+        : ['Nothing approved, so baselines stay as they are.']),
+    )
+  }
   const matching = visibleTiles().length
   $('#results').textContent =
     matching <= state.pageSize
@@ -720,6 +739,7 @@ function renderTile(t) {
       (d === 'approve' ? ' approved' : d === 'reject' ? ' rejected' : '') +
       (state.focus === t.id ? ' focus' : ''),
   )
+  if (t.viewport >= 1000) card.dataset.wide = ''
   const more = el('details', 'tile-more')
   const moreParts = []
   if (t.accessibility?.violations.length) {
@@ -2017,6 +2037,12 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'k') {
     event.preventDefault()
     move(-1)
+  } else if ((event.key === 'a' || event.key === 'r') && !tile && visibleTiles().length) {
+    event.preventDefault()
+    move(1)
+    setSaveStatus(
+      `Selected the first screenshot. Press ${event.key} again to ${event.key === 'a' ? 'approve' : 'reject'} it.`,
+    )
   } else if (event.key === 'a' && tile) setDecision(tile, 'approve')
   else if (event.key === 'r' && tile) setDecision(tile, 'reject')
   else if (event.key === 'u') {
@@ -2049,10 +2075,12 @@ function clearFilters() {
   $('#f-unrev').setAttribute('aria-pressed', 'false')
   render()
 }
-$('#toggle-filters').addEventListener('click', () => {
-  const expanded = $('#toggle-filters').getAttribute('aria-expanded') !== 'true'
+function setFiltersExpanded(expanded) {
   $('#toggle-filters').setAttribute('aria-expanded', String(expanded))
   $('.toolbar').dataset.expanded = String(expanded)
+}
+$('#toggle-filters').addEventListener('click', () => {
+  setFiltersExpanded($('#toggle-filters').getAttribute('aria-expanded') !== 'true')
 })
 for (const [id, key] of [
   ['#f-changed', 'onlyChanged'],
