@@ -18,7 +18,7 @@ typography:
   display: { weight: 800, tracking: "-0.045em", line-height: 1 }
   section: { weight: 700, tracking: "-0.04em" }
   brand: { weight: 700, tracking: "-0.03em" }
-  frame-label: { weight: 600, size: 10-11px, width: "70%", tracking: 0.08em, case: upper }
+  frame-label: { weight: 600, size: 12px, width: "70%", tracking: 0.08em, case: upper }
 rounded: { default: 4px, frame: 0 }
 spacing: { measure: 66ch }
 components: [film-strip header, framed thumbnail, frame label, pencil mark, contact sheet, stat row]
@@ -64,16 +64,22 @@ stays in the review app only, because the site no longer shares it with link-bio
 
 - Display and h1 (site): Sora 800, -0.045em tracking, leading 1.0.
 - Numerals in stat rows: weight 850 at width 70%, tabular figures.
-- Frame labels (viewport, theme, status above a thumbnail): weight 600, 10-11px, uppercase,
+- Frame labels (viewport, theme, status above a thumbnail): weight 600, 12px, uppercase,
   0.1em tracking. This is the edge printing on the film.
-- Body: Sora 400 on the site, Archivo 400 in the review app. The site uses 16px; the review app uses 14px for density.
+- Body: Sora 400 on the site, Archivo 400 in the review app. The site uses 16px; the review app uses 15px (14px below 700px wide). Nothing in the review
+  app goes below 12px, because reviewers read it for long stretches.
 - Mono for routes, run ids, keyboard hints and code.
 
 ## Layout
 
 - The site keeps prose to a 66ch measure.
 - The review app is a sidebar route index plus a main column capped at 1800px.
-- Thumbnails sit in an auto-fill grid with a 232px minimum.
+- Thumbnails sit in an auto-fill grid with a 340px minimum. Thumbnail height is
+  `clamp(320px, 46vh, 560px)` so a screenshot is big enough to judge without opening it.
+- Captures 1000px wide or more span two grid columns above 1100px, so desktop text stays legible.
+- Secondary filters sit behind the Filters button at every width. They open on load when a
+  filter is already active, so a shared URL never hides its own state.
+- When every tile is reviewed, a callout names the next command (`npx spine approve`).
 
 ## Elevation and depth
 

@@ -15,7 +15,7 @@ it.each([390, 1260])(
       await page.goto(fixture.url)
       await page.getByText('Comparison ready', { exact: false }).waitFor()
       await page.locator('#page-next').click()
-      if (width === 390) await page.locator('#toggle-filters').click()
+      await page.locator('#toggle-filters').click()
       const warnings = page.getByRole('button', { name: 'Only capture warnings', exact: true })
       await warnings.click()
       expect(await warnings.getAttribute('aria-pressed')).toBe('true')
@@ -125,21 +125,19 @@ it.each([390, 1260])(
       const page = await browser.newPage({ viewport: { width, height: 800 } })
       await page.goto(fixture.url)
       await page.getByText('Comparison ready', { exact: false }).waitFor()
-      if (width === 390) await page.getByRole('button', { name: 'Filters', exact: true }).click()
+      await page.getByRole('button', { name: 'Filters', exact: true }).click()
       await page
         .getByRole('combobox', { name: 'Review status', exact: true })
         .selectOption('reject')
       await page.getByRole('combobox', { name: 'Viewport', exact: true }).selectOption('390')
       expect(await page.locator('.tile').count()).toBe(1)
-      if (width === 390)
-        await page.getByRole('button', { name: 'Filters (2 active)', exact: true }).click()
+      await page.getByRole('button', { name: 'Filters (2 active)', exact: true }).click()
       await page.locator('.actions .approve').click()
       await page.waitForFunction(() => document.querySelectorAll('.tile').length === 0)
-      const target =
-        width === 390 ? page.locator('#toggle-filters') : page.locator('#clear-filters')
+      const target = page.locator('#toggle-filters')
       expect(await target.evaluate((button) => document.activeElement === button)).toBe(true)
       await page.keyboard.press('Enter')
-      if (width === 390) await page.locator('#clear-filters').click()
+      await page.locator('#clear-filters').click()
       expect(await page.locator('.tile').count()).toBe(48)
     } finally {
       await browser.close()
@@ -184,9 +182,7 @@ it('shows evidence above the mobile fold and keeps secondary filters accessible'
     await page.locator('#clear-filters').click()
     expect(await page.locator('.tile').count()).toBe(48)
     await page.setViewportSize({ width: 1260, height: 800 })
-    expect(
-      await page.getByRole('combobox', { name: 'Review status', exact: true }).isVisible(),
-    ).toBe(true)
+    expect(await page.getByRole('button', { name: 'Filters', exact: true }).isVisible()).toBe(true)
   } finally {
     await browser.close()
     fixture.close()
