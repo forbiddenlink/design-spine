@@ -29,6 +29,13 @@ export function regionVariance(png: PNG, box: Box, inset = 6): number {
 
 export const BLANK_VARIANCE = 25
 
+/**
+ * An empty box at least this many times wider than tall reads as spacing (a section spacer or
+ * divider band), not a missing card, image or chart. The stock Vite template's 1124x89 #spacer was
+ * the first false positive.
+ */
+export const STRIP_RATIO = 8
+
 export function findBlankBoxes(png: PNG, candidates: Box[], maxVariance = BLANK_VARIANCE): Box[] {
-  return candidates.filter((b) => regionVariance(png, b) <= maxVariance)
+  return candidates.filter((b) => b.w < b.h * STRIP_RATIO && regionVariance(png, b) <= maxVariance)
 }
