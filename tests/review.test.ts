@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeReview } from '../src/lib/review.ts'
+import { carryReview, mergeReview } from '../src/lib/review.ts'
 
 describe('mergeReview', () => {
   const t0 = '2026-10-01T00:00:00.000Z'
@@ -32,4 +32,30 @@ it('preserves an image-bound note location until explicitly cleared', () => {
   const initial = mergeReview(null, { tileId: 'a', anchor })
   expect(mergeReview(initial, { tileId: 'a', decision: 'reject' }).tiles.a?.anchor).toEqual(anchor)
   expect(mergeReview(initial, { tileId: 'a', anchor: null }).tiles.a?.anchor).toBeUndefined()
+})
+
+describe('carryReview', () => {
+  const tile = (id: string, imageHash?: string, error?: string) =>
+    ({ id, imageHash, error }) as unknown as import('../src/lib/types.ts').Tile
+  const entry = (decision: 'approve' | 'reject') => ({ decision, note: 'n', updatedAt: 't' })
+  const review = {
+    tiles: { a: entry('approve'), b: entry('reject'), c: entry('approve'), d: entry('approve') },
+  }
+
+  it('keeps decisions only for byte-identical, error-free screenshots', () => {
+    const before = [tile('a', 'h1'), tile('b', 'h2'), tile('c', 'h3'), tile('d', 'h4')]
+    const after = [
+      tile('a', 'h1'),
+      tile('b', 'h2'),
+      tile('c', 'changed'),
+      tile('d', 'h4', 'timeout'),
+      tile('e', 'h5'),
+    ]
+    expect(carryReview(before, review, after)).toEqual({
+      tiles: { a: entry('approve'), b: entry('reject') },
+    })
+  })
+  it('carries nothing when a hash is missing', () => {
+    expect(carryReview([tile('a')], review, [tile('a')])).toEqual({ tiles: {} })
+  })
 })

@@ -1,4 +1,4 @@
-import type { Decision, ReviewEntry, ReviewFile } from './types.ts'
+import type { Decision, ReviewEntry, ReviewFile, Tile } from './types.ts'
 
 export interface ReviewPatch {
   tileId: string
@@ -23,4 +23,26 @@ export function mergeReview(
     ...(anchor ? { anchor } : {}),
   }
   return { tiles }
+}
+
+/**
+ * Decisions and notes from the previous run, kept for every tile whose screenshot is byte-identical
+ * (same id, same image hash, no capture error). A changed or failed screenshot starts undecided, so
+ * a recapture never carries an approval onto pixels nobody looked at.
+ */
+export function carryReview(
+  previousTiles: readonly Tile[],
+  previousReview: ReviewFile,
+  tiles: readonly Tile[],
+): ReviewFile {
+  const before = new Map(previousTiles.map((t) => [t.id, t]))
+  const carried: Record<string, ReviewEntry> = {}
+  for (const tile of tiles) {
+    const entry = previousReview.tiles[tile.id]
+    const old = before.get(tile.id)
+    if (!entry || !old || tile.error || old.error || !tile.imageHash) continue
+    if (old.imageHash !== tile.imageHash) continue
+    carried[tile.id] = entry
+  }
+  return { tiles: carried }
 }
