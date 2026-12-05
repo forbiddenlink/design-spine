@@ -3,6 +3,7 @@ import { Command } from 'commander'
 import { registerApprove } from './commands/approve.ts'
 import { registerCapture } from './commands/capture.ts'
 import { registerCritique } from './commands/critique.ts'
+import { registerDemo } from './commands/demo.ts'
 import { registerDiff } from './commands/diff.ts'
 import { registerDoctor } from './commands/doctor.ts'
 import { registerFleet } from './commands/fleet.ts'
@@ -31,6 +32,7 @@ const program = new Command('spine')
 registerInit(program)
 registerPlan(program)
 registerDoctor(program)
+registerDemo(program)
 registerCapture(program)
 registerReview(program)
 registerApprove(program)
