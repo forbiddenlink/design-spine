@@ -1,0 +1,46 @@
+name: Publish to npm
+
+# Publishing a GitHub release publishes the matching version to npm through
+# npm trusted publishing (OIDC), so no npm token is stored anywhere and npm
+# attaches a provenance attestation that links the tarball to this workflow run.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # required for npm trusted publishing
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # setup-node v4 only caches when `cache:` is set, and it is not set here.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0 # zizmor: ignore[cache-poisoning]
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later. Node 24 bundles npm 11;
+      # fail loudly instead of installing npm outside a lockfile.
+      - name: Check npm supports trusted publishing
+        run: |
+          v="$(npm --version)"
+          if [ "$(printf '%s\n' 11.5.1 "$v" | sort -V | head -n 1)" != "11.5.1" ]; then
+            echo "::error::npm $v is older than 11.5.1"
+            exit 1
+          fi
+      - name: Check the release tag matches package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Release tag $TAG does not match package.json version v$version"
+            exit 1
+          fi
+      - run: npm publish --access public
