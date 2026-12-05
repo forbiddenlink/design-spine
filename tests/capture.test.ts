@@ -6,6 +6,7 @@ import {
   requestFailureCode,
   retryDelayMs,
 } from '../src/lib/capture.ts'
+import { tileId } from '../src/lib/names.ts'
 import type { Manifest } from '../src/lib/types.ts'
 
 const manifest: Manifest = {
@@ -33,6 +34,19 @@ describe('capture planning', () => {
     expect(new Set(jobs.map((job) => `${job.viewport}/${job.theme}`)).size).toBe(4)
     expect(coverage.filter((entry) => entry.outcome === 'skipped')).toHaveLength(4)
     expect(coverage).toHaveLength(8)
+  })
+  it('plans only the forced theme with unchanged tile ids when themes.only is set', () => {
+    const { jobs, coverage } = planJobs({
+      ...manifest,
+      themes: { ...manifest.themes, only: 'dark' },
+    })
+    expect(jobs.map((j) => j.theme)).toEqual(['dark', 'dark'])
+    expect(coverage.every((c) => c.theme === 'dark')).toBe(true)
+    expect(jobs.map((j) => tileId(j.route, j.state.name, j.viewport, j.theme))).toEqual(
+      planJobs(manifest)
+        .jobs.filter((j) => j.theme === 'dark')
+        .map((j) => tileId(j.route, j.state.name, j.viewport, j.theme)),
+    )
   })
   it('keeps unfinished dynamic params out of captures and records explicit exclusions', () => {
     const { jobs, coverage } = planJobs({

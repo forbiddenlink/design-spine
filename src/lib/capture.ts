@@ -60,6 +60,8 @@ export function withStressStates(states: StateDef[], kinds: StressKind[] = []): 
   return [...states, ...generated]
 }
 
+const THEMES = ['light', 'dark'] as const
+
 export function planJobs(
   manifest: Manifest,
   onlyRoutes?: string[],
@@ -86,7 +88,9 @@ export function planJobs(
       if (outcome === 'skipped') skipped.push(`${r.path} / ${st.name}: ${reason}`)
       const withQuery = st.query ? `${path}${st.query.startsWith('?') ? '' : '?'}${st.query}` : path
       for (const viewport of manifest.viewports)
-        for (const theme of ['light', 'dark'] as const) {
+        for (const theme of THEMES.filter(
+          (t) => !manifest.themes.only || t === manifest.themes.only,
+        )) {
           coverage.push({
             id: tileId(r.path, st.name, viewport, theme),
             route: r.path,
@@ -471,7 +475,8 @@ async function captureTile(
       route: job.route,
       path: job.path,
       state: job.state,
-      themes: manifest.themes,
+      // `only` picks which tiles exist, not how they render, so it must not invalidate baselines.
+      themes: { ...manifest.themes, only: undefined },
       initScripts: job.state.initScripts ?? manifest.initScripts ?? [],
       policy: manifest.capture ?? {},
     }),
@@ -874,6 +879,7 @@ export async function runCapture(
     finishedAt: new Date().toISOString(),
     baseUrl: redactUrls(opts.recordedBaseUrl ?? manifest.baseUrl),
     tiles,
+    ...(manifest.themes.only ? { themesOnly: manifest.themes.only } : {}),
     coverage: coverage.map((entry) => {
       if (entry.outcome !== 'planned') return entry
       const tile = tiles.find((t) => t.id === entry.id)

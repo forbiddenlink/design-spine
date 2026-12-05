@@ -71,3 +71,15 @@ it.each(['2026-10-10T12:00:00Z', '2026-10-10T12:00:00+02:00'])(
     expect(validateManifest({ ...valid, capture: { clock } }).capture?.clock).toBe(clock)
   },
 )
+
+describe('themes.only', () => {
+  it('accepts a single forced theme', () => {
+    const m = { ...valid, themes: { ...valid.themes, only: 'dark' } }
+    expect(validateManifest(m).themes.only).toBe('dark')
+  })
+  it('rejects an unknown theme name', () => {
+    expect(() => validateManifest({ ...valid, themes: { ...valid.themes, only: 'blue' } })).toThrow(
+      'themes.only',
+    )
+  })
+})
