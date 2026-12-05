@@ -123,7 +123,23 @@ steps:
 
 Comments are skipped outside `pull_request` events. On pull requests from forks the token is read-only, so the comment step fails without failing the job. The job summary still appears.
 
-To accept a change, download the artifact into `.design-spine/runs/`, run `spine review --run <id>`, approve, then `spine approve --run <id>` and commit the new baselines. Fonts render differently on macOS and Linux. Capture with `spine capture --docker` and approve those baselines; the action also captures in that image by default, so the two match pixel for pixel. The first run builds a local image, and amd64 emulation on Apple silicon is slower. See [Matching CI baselines](docs/USAGE.md#matching-ci-baselines).
+### Create baselines in CI (recommended)
+
+Fonts render differently on macOS and Linux, so baselines made on a Mac fail on the runner. You do not need Docker or a Linux machine to fix that. Let the runner capture, then approve the result yourself.
+
+1. Copy [examples/bless-baselines.yml](examples/bless-baselines.yml) to `.github/workflows/` and run **Bless baselines** from the Actions tab. It uses the action with `capture-only: "true"`: it captures every planned screen in the pinned Linux image, uploads the `design-spine-run` artifact, and compares and approves nothing.
+2. Download the artifact and unzip it into `.design-spine/runs/` in your checkout. The job summary prints the run id.
+3. Review every screen yourself, then promote what you approved, and commit:
+
+```bash
+spine review --run <run id>
+spine approve --run <run id>
+git add design-spine.json .design-spine/baselines && git commit -m "chore: approve baselines"
+```
+
+No capture happens on your machine, so the baselines are the runner's pixels and later gate runs match them. Nothing here approves a screen for you: the workflow never writes `review.json` and never touches `.design-spine/baselines/`, and `spine approve` copies only tiles you approved in `spine review`. The same steps accept a changed screen later: download the `design-spine-run` artifact from the failing job, review it, approve it and commit.
+
+If you prefer to capture locally, run `spine capture --docker` and approve that run instead. The first run builds a local image of about 2.6 GB, and amd64 emulation on Apple silicon is slower. See [Matching CI baselines](docs/USAGE.md#matching-ci-baselines).
 
 Upgrading from v0.1.0: that version captured with the runner's own Chromium and fonts. Baselines approved from those runs differ from docker captures, so either approve new baselines from a `--docker` capture, or keep the old behavior with `docker: "false"`.
 
