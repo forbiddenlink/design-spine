@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { PNG } from 'pngjs'
 import { ariaIntact, structureDiff } from './aria.ts'
-import { type CauseGroup, type CauseInput, groupByCause } from './cause.ts'
+import { type CauseGroup, type CauseInput, changeShape, groupByCause } from './cause.ts'
 import { compareImages, ignoredBoxes, largestChangedRegion } from './diff.ts'
 import { compatibleProvenance, findingsMatch } from './gate.ts'
 import { containedPng, readJson } from './runs.ts'
@@ -163,6 +163,7 @@ export function* comparisonSteps(
   }>(join(baselineDir, 'manifest.json'))
   const tiles: Record<string, ComparisonEntry> = {}
   const images = new Map<string, Uint8Array>()
+  const shapes = new Map<string, string | null>()
   for (const tile of run.tiles) {
     yield
     try {
@@ -247,6 +248,20 @@ export function* comparisonSteps(
       }
       if (result.diff) {
         images.set(`diff/${key}`, PNG.sync.write(result.diff))
+        const r = result.regions
+        if (r?.length) {
+          const x0 = Math.min(...r.map((b) => b.x))
+          const y0 = Math.min(...r.map((b) => b.y))
+          shapes.set(
+            tile.id,
+            changeShape(result.diff, {
+              x: x0,
+              y: y0,
+              w: Math.max(...r.map((b) => b.x + b.w)) - x0,
+              h: Math.max(...r.map((b) => b.y + b.h)) - y0,
+            }),
+          )
+        }
         entry.diffUrl = `/comparison/diff/${key}`
       }
       tiles[tile.id] = entry
@@ -261,7 +276,9 @@ export function* comparisonSteps(
       (entry?.status === 'changed' || entry?.status === 'subtle') &&
       entry.regions &&
       entry.width &&
-      entry.height
+      entry.height &&
+      // No fingerprint, no group: the evidence is too weak to put this tile beside others.
+      shapes.get(tile.id)
     )
       causes.push({
         id: tile.id,
@@ -271,6 +288,7 @@ export function* comparisonSteps(
         height: entry.height,
         ratio: entry.ratio ?? 0,
         regions: entry.regions,
+        shape: shapes.get(tile.id),
       })
   }
   return {
