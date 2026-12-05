@@ -64,7 +64,31 @@ claude mcp add spine -- spine mcp
 
 ## Matching CI baselines
 
-Fonts and rendering differ between machines, so a baseline captured on a Mac fails `spine diff` on CI, and `--strict` also rejects it because the recorded platform differs. A plain Linux runner is not enough either: a docker baseline compared with a native `ubuntu-latest` capture differed by 0.3% to 1.6% of pixels on every tile of the demo site (fonts installed on the runner differ from the image). Capture with `--docker` on both sides. Locally:
+Fonts and rendering differ between machines, so a baseline captured on a Mac fails `spine diff` on CI, and `--strict` also rejects it because the recorded platform differs. A plain Linux runner is not enough either: a docker baseline compared with a native `ubuntu-latest` capture differed by 0.3% to 1.6% of pixels on every tile of the demo site (fonts installed on the runner differ from the image). Baselines have to come from the same image that the gate captures in. There are two ways to get them.
+
+### Capture on the runner (recommended)
+
+You need no Docker and no Linux machine. A manually started workflow captures on the runner, and you approve the result locally.
+
+1. Copy `examples/bless-baselines.yml` into `.github/workflows/` and start **Bless baselines** from the Actions tab. It runs the action with `capture-only: "true"`, which captures with `--docker` inside the runner, skips the comparison, the commit status and the pull request comment, and uploads the `design-spine-run` and `design-spine-report` artifacts. The job summary prints the run id and the commands below.
+2. Download `design-spine-run` and unzip it into `.design-spine/runs/`. The directory has no `latest` pointer, so name the run by id.
+3. Review and approve, then commit:
+
+```bash
+spine review --run <run id>
+spine approve --run <run id>
+git add design-spine.json .design-spine/baselines
+```
+
+`spine review` serves the contact sheet from the downloaded files and records your decisions in that run's `review.json`. `spine approve --run` copies only the tiles you approved into `.design-spine/baselines/`, after checking each file against the hash recorded at capture, and keeps the run's provenance (`linux/x64`) in `baselines/manifest.json`. A person is always the one who approves: the capture-only job never writes `review.json` or touches `baselines/`, so a run nobody reviewed promotes nothing (`spine approve` prints "No approved tiles in this run").
+
+The same path accepts an intended change later. The gate job uploads `design-spine-run` too, so download it from a failing run, review it and approve it the same way. With a matrix, set `name-suffix` so each job's artifact has its own name.
+
+`capture-only` is an action input, so it needs an action ref that ships it. The CLI itself is unchanged, so the default `version` works.
+
+### Capture locally with Docker (alternative)
+
+If you would rather capture on your own machine, capture with `--docker` on both sides. Locally:
 
 ```bash
 spine capture --docker --base http://localhost:3000

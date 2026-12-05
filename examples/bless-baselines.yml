@@ -1,0 +1,35 @@
+# Copy to .github/workflows/bless-baselines.yml in your app's repository.
+#
+# Captures every planned screen on the GitHub runner, in the same pinned Linux image the
+# gate uses, and uploads the run as an artifact. It approves nothing and commits nothing.
+# You download the artifact, review each screen yourself, then approve and commit:
+#
+#   unzip the artifact into .design-spine/runs/
+#   spine review --run <run id>     (the job summary prints the id)
+#   spine approve --run <run id>
+#   git add design-spine.json .design-spine/baselines && git commit
+name: Bless baselines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Replace with the commands that build and start your app.
+      - run: npm ci && npm run build && (npm start &) && npx wait-on http://localhost:3000
+      # Use the release tag that ships `capture-only` once it is published; `main` works now.
+      - uses: forbiddenlink/design-spine@main # zizmor: ignore[unpinned-uses] pin to a release tag or SHA after the release that ships capture-only
+        with:
+          base-url: http://localhost:3000
+          capture-only: "true"

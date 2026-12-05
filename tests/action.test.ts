@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -95,4 +95,64 @@ it('passes --report-artifact only with a suffix, so an older pinned CLI keeps wo
   const yml = readFileSync('action.yml', 'utf8')
   expect(yml).toContain('if [ -n "$SPINE_NAME_SUFFIX" ]; then args+=(--report-artifact')
   expect(yml).not.toMatch(/args=\([^)]*--report-artifact/)
+})
+
+describe('action capture-only mode', () => {
+  const yml = readFileSync('action.yml', 'utf8')
+  const stepBlock = (name: string): string => {
+    const lines = yml.split('\n')
+    const start = lines.findIndex((line) => line.trim() === `- name: ${name}`)
+    if (start < 0) throw new Error(`No step named ${name}`)
+    const end = lines.findIndex((line, i) => i > start && /^ {4}- /.test(line))
+    return lines.slice(start, end < 0 ? undefined : end).join('\n')
+  }
+
+  it('declares a capture-only input that defaults to false', () => {
+    expect(yml).toMatch(/\n {2}capture-only:\n(?: {4}.*\n)*? {4}default: "false"\n/)
+  })
+
+  it('skips the comparison, the commit status and the pull request comment', () => {
+    expect(stepBlock('Compare with approved baselines')).toContain("inputs.capture-only != 'true'")
+    expect(stepBlock('Set commit status')).toContain("inputs.capture-only != 'true'")
+    expect(stepBlock('Comment on pull request')).toContain("inputs.capture-only != 'true'")
+  })
+
+  it('still uploads the captures and the report', () => {
+    expect(stepBlock('Upload captures')).not.toContain('capture-only')
+    expect(stepBlock('Upload report')).not.toContain('capture-only')
+  })
+
+  describe('summary', () => {
+    const script = stepScript('Summarize capture-only run')
+    const summarize = (latest: string | null, suffix = '') => {
+      const dir = mkdtempSync(join(root, 'capture-only-'))
+      mkdirSync(join(dir, '.design-spine'), { recursive: true })
+      if (latest !== null) writeFileSync(join(dir, '.design-spine', 'latest.txt'), `${latest}\n`)
+      const summary = join(dir, 'summary.md')
+      const result = spawnSync('bash', ['-e', '-c', script], {
+        cwd: dir,
+        env: { ...process.env, SPINE_SUMMARY: summary, SPINE_NAME_SUFFIX: suffix },
+        encoding: 'utf8',
+      })
+      expect(result.status, result.stderr).toBe(0)
+      return readFileSync(summary, 'utf8')
+    }
+
+    it('names the run, the artifact and the human review commands', () => {
+      const text = summarize('2026-12-05T10-00-00')
+      expect(text).toContain('Design Spine: captured')
+      expect(text).toContain('`design-spine-run`')
+      expect(text).toContain('spine review --run 2026-12-05T10-00-00')
+      expect(text).toContain('spine approve --run 2026-12-05T10-00-00')
+      expect(text).toContain('No screen is approved')
+    })
+
+    it('names the suffixed artifact', () => {
+      expect(summarize('r1', 'web')).toContain('`design-spine-run-web`')
+    })
+
+    it('does not invent a run id when none was written', () => {
+      expect(summarize(null)).toContain('spine review --run <id>')
+    })
+  })
 })
