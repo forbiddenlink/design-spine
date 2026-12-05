@@ -22,6 +22,7 @@ Requires Node.js 22.12 or newer (`engines` in `package.json`) and a running copy
 npm install -D design-spine
 npx playwright install chromium
 
+npx spine demo        # no app yet? try it on a bundled demo site in about a minute
 npx spine init        # guided first run: plan, doctor, capture; then run review
 
 # or step by step:
@@ -163,6 +164,7 @@ The skill runs as `/design-spine:design-spine`, and Claude also loads it on its 
 | Command | What it does |
 |---|---|
 | `init` | Guided first run: `plan`, `doctor`, then `capture` with the start command from `package.json`; stops at the first problem |
+| `demo` | Try it without an app: serves a bundled demo site, captures it before and after a redesign, and opens `review` on the changes. Writes to a temp directory (or `--dir`), approves nothing |
 | `plan` | Drafts `design-spine.json` from `app/` or `src/app/`, or from any site's sitemap with `--sitemap <url>` |
 | `doctor` | Validates the manifest and lists unfinished coverage, without a browser |
 | `capture` | Screenshots every route x state x viewport x theme and runs the checks |

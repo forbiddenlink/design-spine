@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --fg: #1b2530;
+  --muted: #52606d;
+  --brand: #0b6e99;
+  --card: #f1f5f8;
+  --on-brand: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101820;
+    --fg: #e6edf3;
+    --muted: #9fb0bf;
+    --brand: #5cc2ec;
+    --card: #1a2632;
+    --on-brand: #06222f;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--card);
+}
+nav {
+  display: flex;
+  gap: 1rem;
+}
+a {
+  color: var(--brand);
+}
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+}
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.15;
+  margin: 0 0 0.75rem;
+}
+.lead {
+  font-size: 1.15rem;
+  margin: 0 0 1.25rem;
+}
+.muted {
+  color: var(--muted);
+}
+.button {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  border-radius: 6px;
+  background: var(--brand);
+  color: var(--on-brand);
+  text-decoration: none;
+  font-weight: 600;
+}
+.grid,
+.plans {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin-top: 1.5rem;
+}
+.card {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+}
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+.price {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+}
+footer {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 2rem;
+  font-size: 0.875rem;
+}
