@@ -188,7 +188,9 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
     ...run.tiles.map((t) => t.id),
     ...(run.coverage ?? []).map((entry) => entry.id),
   ])
-  const orphans = Object.keys(baselineManifest?.tiles ?? {}).filter((id) => !planned.has(id))
+  const orphans = Object.keys(baselineManifest?.tiles ?? {}).filter(
+    (id) => !planned.has(id) && (!run.themesOnly || id.endsWith(`__${run.themesOnly}`)),
+  )
   const gateReasons = o.strict
     ? [
         ...evaluateGate(run, loadReview(dir), rows, { ...(baselineManifest?.tiles ?? {}) }),

@@ -5,6 +5,8 @@ export interface ThemesConfig {
   dark: string
   method: ThemeMethod
   key?: string
+  /** Capture just this theme, for an app that forces one. */
+  only?: 'light' | 'dark'
 }
 
 export interface StateDef {
@@ -150,6 +152,8 @@ export interface RunRecord {
   tiles: Tile[]
   schemaVersion?: 2
   coverage?: CoverageEntry[]
+  /** Set when the manifest captured one theme; baselines of the other theme are not orphans. */
+  themesOnly?: 'light' | 'dark'
   provenance?: Provenance
 }
 

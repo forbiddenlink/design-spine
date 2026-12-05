@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
@@ -208,5 +208,22 @@ describe('strict structure snapshots', () => {
     expect(byId.same?.box).toBeUndefined()
     expect(byId.same?.diffImage).toBeUndefined()
     expect(byId.fresh?.box).toBeUndefined()
+  })
+})
+
+describe('single-theme runs', () => {
+  it('does not report baselines of the unused theme as orphans', async () => {
+    const dir = fixture()
+    const run = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8'))
+    run.themesOnly = 'dark'
+    writeFileSync(join(dir, 'run.json'), JSON.stringify(run))
+    writeFileSync(
+      join(root, '.design-spine/baselines/manifest.json'),
+      JSON.stringify({
+        tiles: { r__ideal__390__light: {}, r__ideal__390__dark: {}, gone__ideal__390__dark: {} },
+      }),
+    )
+    const result = await diffRun({ root, dir, threshold: 0.002, pixelThreshold: 0.1 })
+    expect(result.orphans).toEqual(['r__ideal__390__dark', 'gone__ideal__390__dark'])
   })
 })

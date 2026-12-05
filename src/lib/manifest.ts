@@ -75,7 +75,7 @@ export function validateManifest(value: unknown, root?: string): Manifest {
   for (const width of widths) integer(width, 'viewports', 1, 8192)
   if (new Set(widths).size !== widths.length)
     throw new Error('manifest viewports: duplicate widths')
-  const theme = object(m.themes, 'themes', ['light', 'dark', 'method', 'key'])
+  const theme = object(m.themes, 'themes', ['light', 'dark', 'method', 'key', 'only'])
   string(theme.light, 'themes.light')
   string(theme.dark, 'themes.dark')
   if (
@@ -85,6 +85,8 @@ export function validateManifest(value: unknown, root?: string): Manifest {
     throw new Error('manifest themes.method: expected media, class or localStorage')
   }
   if (theme.key !== undefined) string(theme.key, 'themes.key')
+  if (theme.only !== undefined && theme.only !== 'light' && theme.only !== 'dark')
+    throw new Error('manifest themes.only: expected light or dark')
   if (m.initScripts !== undefined) validateInitScripts(m.initScripts, 'initScripts')
   if (m.capture !== undefined) {
     const policy = object(m.capture, 'capture', [

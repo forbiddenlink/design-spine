@@ -106,9 +106,14 @@ export async function captureAction(o: CaptureOptions): Promise<void> {
     const darkSame = run.tiles.filter((t) =>
       t.warnings?.some((w) => w.startsWith('Dark capture is identical')),
     ).length
+    const darkTotal = run.tiles.filter((t) => t.theme === 'dark').length
     if (darkSame)
       console.warn(
-        `${darkSame} dark tiles are identical to light; check themes.method in ${o.manifest}.`,
+        `${darkSame} dark tiles are identical to light; check themes.method in ${o.manifest}.${
+          darkSame === darkTotal
+            ? ' If the app forces one theme, set themes.only to "light" or "dark" to capture it once.'
+            : ''
+        }`,
       )
     if (flagged > run.tiles.filter((t) => t.error).length)
       console.log('Open the contact sheet: spine review')
