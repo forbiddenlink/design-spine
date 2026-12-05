@@ -39,6 +39,10 @@ inputs:
     description: Post a `design-spine` commit status (`design-spine/<name-suffix>` when name-suffix is set) so branch protection can require it - failure on drift, pending when screens need review, success when all match. The calling workflow must grant `statuses` write permission. A failed post only warns.
     required: false
     default: "false"
+  capture-only:
+    description: Capture and upload the run without comparing it, so a workflow can produce baselines on the runner. Nothing is approved and nothing is committed; a person downloads the artifact, reviews it with `spine review --run <id>` and approves with `spine approve --run <id>`. Skips the comparison, the commit status and the pull request comment.
+    required: false
+    default: "false"
   version:
     description: design-spine npm version to run. Defaults to the version this action ref ships with, so a pinned ref never drifts to a newer CLI.
     required: false
@@ -82,6 +86,7 @@ runs:
       run: spine capture $([ "$SPINE_DOCKER" = "true" ] && echo --docker) ${SPINE_BASE:+--base "$SPINE_BASE"}
     - name: Compare with approved baselines
       id: diff
+      if: inputs.capture-only != 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -99,6 +104,33 @@ runs:
         if [ "$SPINE_REQUIRE_BASELINES" = "true" ]; then args+=(--require-baselines); fi
         if [ "$SPINE_ALLOW_SUBTLE" = "true" ]; then args+=(--allow-subtle); fi
         spine diff "${args[@]}"
+    - name: Summarize capture-only run
+      if: always() && inputs.capture-only == 'true' && steps.capture.outcome == 'success'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
+        SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
+      run: |
+        run_id=$(cat .design-spine/latest.txt 2>/dev/null || true)
+        artifact="design-spine-run${SPINE_NAME_SUFFIX:+-$SPINE_NAME_SUFFIX}"
+        {
+          echo "## Design Spine: captured"
+          echo
+          echo "This run captured every planned screen on the runner and compared nothing. No screen is approved."
+          echo
+          echo "To make these your baselines, download the \`$artifact\` artifact into \`.design-spine/runs/\` in your checkout, then review each screen yourself:"
+          echo
+          if [ -n "$run_id" ]; then
+            echo '```sh'
+            echo "spine review --run $run_id"
+            echo "spine approve --run $run_id"
+            echo '```'
+          else
+            echo "Run \`spine review --run <id>\` and then \`spine approve --run <id>\`, using the run directory name inside the artifact."
+          fi
+          echo
+        } > "$SPINE_SUMMARY"
     # A capture or compare that crashes writes no summary. Without this, the comment step had
     # nothing to post and the previous push's passing comment stayed on the pull request.
     - name: Summarize a run that did not finish
@@ -146,7 +178,7 @@ runs:
         path: ${{ inputs.working-directory }}/design-spine-report.html
         if-no-files-found: ignore
     - name: Set commit status
-      if: always() && inputs.commit-status == 'true'
+      if: always() && inputs.commit-status == 'true' && inputs.capture-only != 'true'
       continue-on-error: true
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -187,7 +219,7 @@ runs:
           echo "::warning::Could not post the $context commit status. The workflow needs 'statuses: write' permission."
         fi
     - name: Comment on pull request
-      if: always() && inputs.comment == 'true' && github.event_name == 'pull_request'
+      if: always() && inputs.comment == 'true' && inputs.capture-only != 'true' && github.event_name == 'pull_request'
       continue-on-error: true
       shell: bash
       env:

@@ -1189,3 +1189,45 @@ describe('CLI papercuts', () => {
     expect(lines[0]?.split(';').length).toBeGreaterThan(1)
   })
 })
+
+describe('a run downloaded from a CI artifact', () => {
+  // The action uploads `.design-spine/runs/`. A user unzips it into a fresh checkout that has no
+  // `latest` pointer, no review.json and no baselines, then reviews and approves by run id.
+  const fresh = mkdtempSync(join(root, 'ci-download-'))
+  const dir = join(fresh, '.design-spine/runs/2026-12-05T10-00-00')
+  mkdirSync(dir, { recursive: true })
+  const png = image(40)
+  writeFileSync(join(dir, 'home.png'), png)
+  writeFileSync(
+    join(dir, 'run.json'),
+    JSON.stringify({
+      id: '2026-12-05T10-00-00',
+      tiles: [
+        { id: 'home', file: 'home.png', imageHash: createHash('sha256').update(png).digest('hex') },
+      ],
+      provenance: { platform: 'linux/x64' },
+    }),
+  )
+
+  it('promotes nothing until a person has approved the tile', () => {
+    const result = command(['approve', '--run', '2026-12-05T10-00-00'], fresh)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('No approved tiles in this run')
+    expect(existsSync(join(fresh, '.design-spine/baselines/home.png'))).toBe(false)
+  })
+
+  it('promotes an approved tile by run id and keeps the CI provenance', () => {
+    writeFileSync(
+      join(dir, 'review.json'),
+      JSON.stringify({ tiles: { home: { decision: 'approve', note: '' } } }),
+    )
+    const result = command(['approve', '--run', '2026-12-05T10-00-00'], fresh)
+    expect(result.status).toBe(0)
+    expect(readFileSync(join(fresh, '.design-spine/baselines/home.png')).equals(png)).toBe(true)
+    const manifest = JSON.parse(
+      readFileSync(join(fresh, '.design-spine/baselines/manifest.json'), 'utf8'),
+    )
+    expect(manifest.tiles.home.run).toBe('2026-12-05T10-00-00')
+    expect(manifest.tiles.home.provenance.platform).toBe('linux/x64')
+  })
+})
