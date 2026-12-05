@@ -1,0 +1,46 @@
+name: Registry smoke
+
+# Installs a published version from npm the way the README tells a new user to, then runs
+# `spine demo`. Run it after approving a staged release: install-smoke tests the packed
+# tarball, this tests what npm actually serves.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: design-spine version on npm (default latest)
+        required: false
+        default: latest
+  pull_request:
+    paths:
+      - .github/workflows/registry-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install from npm like a new user
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: |
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y >/dev/null
+          npm install -D "design-spine@$VERSION"
+          npx playwright install --with-deps chromium
+          npx spine --version
+      - name: Run spine demo
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx spine demo --no-review --dir "$RUNNER_TEMP/demo" | tee "$RUNNER_TEMP/demo.log"
+          grep -q '^Version 2: run .* flagged' "$RUNNER_TEMP/demo.log" || { echo "demo did not finish both captures" >&2; exit 1; }
+          ls "$RUNNER_TEMP"/demo/.design-spine/runs/*/run.json
