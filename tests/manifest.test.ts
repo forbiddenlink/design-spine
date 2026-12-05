@@ -83,3 +83,21 @@ describe('themes.only', () => {
     )
   })
 })
+
+describe('unknown option hints', () => {
+  it('suggests the option a top-level typo meant', () => {
+    expect(() => validateManifest({ ...valid, viewport: [390] })).toThrow(
+      'manifest viewport: unknown option. Did you mean "viewports"?',
+    )
+  })
+  it('suggests a nested option that differs only in case', () => {
+    expect(() => validateManifest({ ...valid, themes: { ...valid.themes, Only: 'dark' } })).toThrow(
+      'manifest themes.Only: unknown option. Did you mean "only"?',
+    )
+  })
+  it('lists the valid options when nothing is close', () => {
+    expect(() => validateManifest({ ...valid, screenshots: true })).toThrow(
+      'manifest screenshots: unknown option. Valid options: baseUrl, viewports, themes, initScripts, routes, capture',
+    )
+  })
+})
