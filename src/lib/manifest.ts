@@ -15,9 +15,36 @@ function object(value: unknown, path: string, keys: string[]): ObjectValue {
   }
   const obj = value as ObjectValue
   for (const key of Object.keys(obj)) {
-    if (!keys.includes(key)) throw new Error(`manifest ${path}.${key}: unknown option`)
+    if (keys.includes(key)) continue
+    const near = nearestKey(key, keys)
+    const hint = near ? `Did you mean "${near}"?` : `Valid options: ${keys.join(', ')}`
+    throw new Error(`manifest ${path ? `${path}.` : ''}${key}: unknown option. ${hint}`)
   }
   return obj
+}
+/** The valid key a typo most likely meant: same letters in another case, or at most two edits away. */
+function nearestKey(key: string, keys: string[]): string | undefined {
+  const lower = key.toLowerCase()
+  const caseMatch = keys.find((k) => k.toLowerCase() === lower)
+  if (caseMatch) return caseMatch
+  let best: { key: string; d: number } | undefined
+  for (const k of keys) {
+    const d = editDistance(lower, k.toLowerCase())
+    if (d <= 2 && d < key.length && (!best || d < best.d)) best = { key: k, d }
+  }
+  return best?.key
+}
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      const swap = (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1)
+      cur[j] = Math.min((prev[j] ?? 0) + 1, (cur[j - 1] ?? 0) + 1, swap)
+    }
+    prev = cur
+  }
+  return prev[b.length] ?? 0
 }
 function string(value: unknown, path: string): asserts value is string {
   if (typeof value !== 'string' || !value.trim()) {
