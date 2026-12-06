@@ -24,7 +24,7 @@ const program = new Command('spine')
   .description(
     'Screenshot every route, state, viewport and theme of a web app, review them, and fail CI when a screen drifts from its approved baseline',
   )
-  .version('0.5.0')
+  .version('0.6.0')
   // Usage errors exit 2 so they never look like doctor's exit 1 (unfinished coverage).
   .exitOverride((err) => process.exit(err.exitCode === 0 ? 0 : 2))
 

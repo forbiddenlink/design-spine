@@ -1,6 +1,6 @@
 {
   "name": "design-spine",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Look at every screen before you ship it. A skill that runs Design Spine after UI changes, plus a read-only MCP server over the latest run.",
   "author": {
     "name": "Elizabeth Stein",
