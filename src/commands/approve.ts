@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Command } from 'commander'
@@ -39,6 +40,18 @@ export function registerApprove(program: Command): void {
         }
         const n = promoteBaselines(root, run, selected, manifest)
         console.log(`Approved ${n} tiles into ${bdir}`)
+        warnIgnored(selected.map(({ tile }) => join(bdir, tile.file)))
       }),
     )
+}
+
+/** Baselines that git ignores never reach CI, which then sees every screen as new. */
+function warnIgnored(files: string[]): void {
+  const r = spawnSync('git', ['check-ignore', '--', ...files], { cwd: root, encoding: 'utf8' })
+  // 0: some paths ignored. 1: none. Anything else: no git or not a repository, so nothing to say.
+  if (r.status !== 0) return
+  const n = r.stdout.split('\n').filter(Boolean).length
+  console.warn(
+    `Warning: ${n} baseline file${n === 1 ? ' is' : 's are'} ignored by git and will not be committed, so CI will treat ${n === 1 ? 'that screen' : 'those screens'} as new. Add this line to .gitignore after the rule that matches them:\n  !/.design-spine/baselines/*.png`,
+  )
 }

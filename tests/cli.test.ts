@@ -644,6 +644,33 @@ describe('baseline integrity', () => {
     )
     return { dir, hash }
   }
+  it('approve warns when git ignores the baselines it wrote', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'spine-ignored-'))
+    try {
+      spawnSync('git', ['init', '-q'], { cwd: repo })
+      writeFileSync(join(repo, '.gitignore'), '*.png\n')
+      const dir = join(repo, '.design-spine/runs/ign')
+      mkdirSync(dir, { recursive: true })
+      const bytes = image(9)
+      writeFileSync(join(dir, 'ign.png'), bytes)
+      writeFileSync(
+        join(dir, 'run.json'),
+        JSON.stringify({ id: 'ign', tiles: [{ id: 'ign', file: 'ign.png' }] }),
+      )
+      writeFileSync(
+        join(dir, 'review.json'),
+        JSON.stringify({ tiles: { ign: { decision: 'approve', note: '' } } }),
+      )
+      const result = command(['approve', '--run', dir], repo)
+      expect(result.status).toBe(0)
+      expect(result.text).toContain('1 baseline file is ignored by git')
+      expect(result.text).toContain('!/.design-spine/baselines/')
+      writeFileSync(join(repo, '.gitignore'), '*.png\n!/.design-spine/baselines/*.png\n')
+      expect(command(['approve', '--run', dir], repo).text).not.toContain('ignored by git')
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+    }
+  })
   it('approve --dry-run lists promotions and writes nothing', () => {
     const { dir } = setup('dry')
     const before = existsSync(join(baselines, 'manifest.json'))

@@ -15,6 +15,32 @@ describe('escapeMarkdown', () => {
 })
 
 describe('buildSummary', () => {
+  it('says review needed, not passed, when a passing run still has new screens', () => {
+    const out = buildSummary({
+      ...base,
+      rows: [
+        { id: 'a', result: 'ok', ratio: '0.00000' },
+        { id: 'b', result: 'new', ratio: '-' },
+      ],
+    })
+    expect(out).toContain('## Design Spine: review needed')
+    expect(out).not.toContain('## Design Spine: passed')
+    expect(out).not.toContain('No approved baselines were found')
+  })
+
+  it('explains a run where no screen had a baseline', () => {
+    const out = buildSummary({
+      ...base,
+      rows: [
+        { id: 'a', result: 'new', ratio: '-' },
+        { id: 'b', result: 'new', ratio: '-' },
+      ],
+    })
+    expect(out).toContain('## Design Spine: review needed')
+    expect(out).toContain('No approved baselines were found')
+    expect(out).toContain('.gitignore')
+  })
+
   it('reports a pass with no table when every tile is ok', () => {
     const out = buildSummary({ ...base, rows: [{ id: 'home', result: 'ok', ratio: '0.00000' }] })
     expect(out.startsWith(SUMMARY_MARKER)).toBe(true)
