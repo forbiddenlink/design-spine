@@ -7,4 +7,4 @@ allowBuilds:
 minimumReleaseAge: 10080
 overrides:
   # Bounded: CVE fix floor, capped at the next major (via @modelcontextprotocol/sdk).
-  cross-spawn@7: ">=7.1.0 <8.0.0"
+  cross-spawn@7: ">=7.1.1 <8.0.0"
