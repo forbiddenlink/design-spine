@@ -42,13 +42,20 @@ export function buildSummary(input: SummaryInput): string {
   const parts = kinds
     .filter((k) => (counts.get(k) ?? 0) > 0 || k === 'ok')
     .map((k) => `${counts.get(k) ?? 0} ${escapeMarkdown(k)}`)
+  // A passing run with new or subtle screens still needs a person, so it is not "passed".
+  const review = rows.some((r) => r.result === 'new' || r.result === 'subtle')
   const lines = [
     SUMMARY_MARKER,
-    `## Design Spine: ${failed ? 'failed' : 'passed'}`,
+    `## Design Spine: ${failed ? 'failed' : review ? 'review needed' : 'passed'}`,
     '',
     `${rows.length} tiles (${parts.join(', ')}). Policy: ${escapeMarkdown(input.policy)}, threshold ${input.threshold}.`,
     '',
   ]
+  if (rows.length && rows.every((r) => r.result === 'new'))
+    lines.push(
+      'No approved baselines were found. If you approved and committed baselines, check that `.gitignore` does not exclude `.design-spine/baselines/` (a repo-wide `*.png` rule does).',
+      '',
+    )
   const shown = rows.filter((r) => r.result !== 'ok')
   if (shown.length) {
     lines.push('| Tile | Result | Ratio |', '| --- | --- | --- |')
