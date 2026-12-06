@@ -28,7 +28,7 @@ jobs:
           node-version: 22
       # Replace with the commands that build and start your app.
       - run: npm ci && npm run build && (npm start &) && npx wait-on http://localhost:3000
-      - uses: forbiddenlink/design-spine@670842dd5257329419aa8b3aea2053fa6052bd3a # v0.5.0
+      - uses: forbiddenlink/design-spine@d2bebd6127be2c737d8eeecd3effebfcdc277fca # v0.6.0
         with:
           base-url: http://localhost:3000
           capture-only: "true"
