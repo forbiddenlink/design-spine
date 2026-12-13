@@ -42,6 +42,8 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 nav.top .links { display: flex; gap: 6px; font-size: 14px; }
 nav.top .links a { text-decoration: none; padding: 8px 8px; min-height: 24px; }
 nav.top .links a:hover { text-decoration: underline; }
+.menu-btn { display: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; background: none; border: 1px solid currentColor; border-radius: 4px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+nav.top .menu { display: none; }
 
 .hero h1 { font-weight: 800; font-size: clamp(38px, 6.6vw, 92px); line-height: 1; letter-spacing: -.045em; margin: 22px 0 0; max-width: 15ch; }
 .hero .lede { max-width: 46ch; font-size: clamp(16px, 1.5vw, 18px); margin: 22px 0 0; color: var(--ink); }
@@ -111,7 +113,13 @@ tbody td:nth-child(2) { font-weight: 700; }
 footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
 @media (max-width: 760px) {
+  nav.top { flex-wrap: wrap; }
   nav.top .links a:not(.gh) { display: none; }
+  nav.top .links a.gh { display: inline-flex; align-items: center; min-height: 44px; }
+  .menu-btn { display: inline-flex; }
+  nav.top .menu { flex-basis: 100%; flex-direction: column; padding-bottom: 8px; }
+  nav.top .menu.open { display: flex; }
+  nav.top .menu a { display: flex; align-items: center; min-height: 44px; padding: 0 8px; text-decoration: none; border-top: 1px solid currentColor; }
   .frames { grid-template-columns: 1fr 1fr; }
   .frame.wide { grid-column: span 2; }
   .strip { padding: 24px 10px; }
@@ -141,7 +149,8 @@ footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size:
       <svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><rect x="0" y="0" width="5" height="26" fill="var(--mark)"/><rect x="8" y="0" width="14" height="6" fill="currentColor"/><rect x="8" y="10" width="14" height="6" fill="currentColor"/><rect x="8" y="20" width="14" height="6" fill="currentColor"/></svg>
       Design Spine
     </a>
-    <div class="links"><a href="#app">The app</a><a href="#matrix">Matrix</a><a href="#how">How it works</a><a href="#checks">Checks</a><a href="#compare">Compare</a><a class="gh" href="https://github.com/forbiddenlink/design-spine">GitHub</a></div>
+    <div class="links"><a href="#app">The app</a><a href="#matrix">Matrix</a><a href="#how">How it works</a><a href="#checks">Checks</a><a href="#compare">Compare</a><a class="gh" href="https://github.com/forbiddenlink/design-spine">GitHub</a><button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+    <div class="menu" id="site-menu"><a href="#app">The app</a><a href="#matrix">Matrix</a><a href="#how">How it works</a><a href="#checks">Checks</a><a href="#compare">Compare</a></div>
   </nav>
 
   <header class="hero" id="top">
@@ -354,6 +363,19 @@ npx spine review</pre>
 <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }</style>
 <script type="module" src="demo.js"></script>
 <script>
+(() => {
+  const btn = document.getElementById('menu-btn'), menu = document.getElementById('site-menu');
+  const set = (open, refocus) => {
+    menu.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    btn.textContent = open ? 'Close' : 'Menu';
+    if (!open && refocus) btn.focus();
+  };
+  btn.addEventListener('click', () => set(!menu.classList.contains('open'), false));
+  menu.addEventListener('click', (event) => { if (event.target.closest('a')) set(false, false); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && menu.classList.contains('open')) set(false, true); });
+})();
 document.getElementById('copy').addEventListener('click', async (event) => {
   try { await navigator.clipboard.writeText(document.getElementById('install-cmd').textContent); event.target.textContent = 'Copied'; }
   catch { event.target.textContent = 'Select and copy'; }
