@@ -598,6 +598,13 @@ async function captureTile(
       // The browser logs "Failed to load resource" for a mocked error status too. The author chose
       // that status to reach an error state, so it is not a defect of the screen.
       if (m.type() === 'error' && mockedUrls.has(m.location().url)) return
+      // Likewise for the main document when the state expects its status (a 404 page).
+      if (
+        m.type() === 'error' &&
+        expectedDocument(m.location().url) &&
+        m.text().includes(`status of ${job.state.expectStatus}`)
+      )
+        return
       if (m.type() === 'error' && tile.consoleErrors.length < 20)
         tile.consoleErrors.push(redactUrls(m.text()).slice(0, 200))
     })
@@ -605,6 +612,9 @@ async function captureTile(
       if (tile.pageErrors.length < 20) tile.pageErrors.push(redactUrls(e.message).slice(0, 200))
     })
     const navigationStarted = performance.now()
+    const documentUrl = manifest.baseUrl.replace(/\/$/, '') + job.path
+    const expectedDocument = (u: string): boolean =>
+      job.state.expectStatus !== undefined && u.split('#')[0] === documentUrl
     const recordedRequests = new WeakSet<Request>()
     const requestErrors: NonNullable<Tile['requestErrors']> = []
     tile.requestErrors = requestErrors
@@ -634,7 +644,16 @@ async function captureTile(
       })
     }
     page.on('response', (response) => {
-      if (response.status() >= 400) recordRequestError(response.request(), response.status())
+      const request = response.request()
+      // A state that expects this status (a 404 page) chose it; the document is not a defect.
+      if (
+        request.resourceType() === 'document' &&
+        request.frame() === page.mainFrame() &&
+        expectedDocument(request.url()) &&
+        response.status() === job.state.expectStatus
+      )
+        return
+      if (response.status() >= 400) recordRequestError(request, response.status())
     })
     page.on('requestfailed', (request) => recordRequestError(request))
     // `load` first, then a bounded wait for network idle. Pages that poll (live

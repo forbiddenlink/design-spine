@@ -30,6 +30,16 @@ const server = createServer((_req, res) => {
       </body></html>`)
     return
   }
+  if (_req.url === '/broken-on-404.png') {
+    res.statusCode = 404
+    res.end('missing')
+    return
+  }
+  if (_req.url === '/expect-404') {
+    res.statusCode = 404
+    res.end('<html><body><h1>Not found</h1><img src="/broken-on-404.png" alt=""></body></html>')
+    return
+  }
   if (_req.url === '/request-burst') {
     res.end(`<html><body><h1>Bounded request diagnostics</h1><script>
       Promise.all(Array.from({length: 25}, (_, i) => fetch('/limited.js?token=private-' + i)))
@@ -384,6 +394,28 @@ it('does not report a state mock as a failed request', async () => {
     // Nor is the browser's "Failed to load resource" console message for that same response.
     expect(tile.consoleErrors).toEqual([])
     expect(isFlagged(tile)).toBe(false)
+  }
+}, 60000)
+
+it('does not flag the main document status a state expects, but still flags other failures', async () => {
+  const result = await runCapture({
+    root,
+    baseUrl: base,
+    concurrency: 1,
+    manifest: {
+      baseUrl: base,
+      viewports: [390],
+      themes: { light: 'light', dark: 'dark', method: 'media' },
+      routes: [{ path: '/expect-404', states: [{ name: 'not-found', expectStatus: 404 }] }],
+    },
+  })
+  for (const tile of result.run.tiles) {
+    expect(tile.error).toBeUndefined()
+    expect(tile.status).toBe(404)
+    expect(tile.requestErrors?.map((e) => [new URL(e.url).pathname, e.status])).toEqual([
+      ['/broken-on-404.png', 404],
+    ])
+    expect(tile.consoleErrors).toHaveLength(1)
   }
 }, 60000)
 
