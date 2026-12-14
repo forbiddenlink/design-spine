@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   assertReachable,
+  isAbortedPrefetch,
   markUnappliedDarkTheme,
   planJobs,
   requestFailureCode,
@@ -204,5 +205,29 @@ describe('stress states', () => {
     expect(coverage.filter((c) => c.route === '/b').every((c) => c.outcome === 'skipped')).toBe(
       true,
     )
+  })
+})
+
+describe('isAbortedPrefetch', () => {
+  const aborted = 'net::ERR_ABORTED'
+  it('ignores an aborted request carrying a Next.js prefetch or RSC header', () => {
+    expect(
+      isAbortedPrefetch(aborted, 'https://example.com/login', { 'next-router-prefetch': '1' }),
+    ).toBe(true)
+    expect(isAbortedPrefetch(aborted, 'https://example.com/login', { rsc: '1' })).toBe(true)
+  })
+  it('ignores an aborted request whose URL has an _rsc query param', () => {
+    expect(isAbortedPrefetch(aborted, 'https://example.com/login?_rsc=abc12', {})).toBe(true)
+    expect(isAbortedPrefetch(aborted, 'https://example.com/a?x=1&_rsc=abc12', {})).toBe(true)
+  })
+  it('keeps aborted non-prefetch requests and other failures', () => {
+    expect(isAbortedPrefetch(aborted, 'https://example.com/api/data', {})).toBe(false)
+    expect(isAbortedPrefetch(aborted, 'https://example.com/x?not_rsc=1', {})).toBe(false)
+    expect(
+      isAbortedPrefetch('net::ERR_CONNECTION_REFUSED', 'https://example.com/a?_rsc=1', {
+        rsc: '1',
+      }),
+    ).toBe(false)
+    expect(isAbortedPrefetch(undefined, 'https://example.com/a?_rsc=1', {})).toBe(false)
   })
 })

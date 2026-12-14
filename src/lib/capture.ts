@@ -409,6 +409,26 @@ function fixedOverlays(): string[] {
     )
 }
 
+/** A Next.js link prefetch (or RSC fetch) that Chromium cancelled; users never see it. */
+export function isAbortedPrefetch(
+  errorText: string | undefined,
+  url: string,
+  headers: Record<string, string>,
+): boolean {
+  if (!errorText?.includes('ERR_ABORTED')) return false
+  if (
+    headers['next-router-prefetch'] !== undefined ||
+    headers.rsc !== undefined ||
+    /prefetch/i.test(headers.purpose ?? headers['sec-purpose'] ?? '')
+  )
+    return true
+  try {
+    return new URL(url).searchParams.has('_rsc')
+  } catch {
+    return false
+  }
+}
+
 export function requestFailureCode(errorText?: string): string {
   return errorText?.match(/^net::ERR_[A-Z0-9_]+\b/)?.[0] ?? 'Network request failed'
 }
@@ -598,15 +618,11 @@ async function captureTile(
         return
       // A router cancelling its own speculative request is not a defect. Next.js aborts link
       // prefetches when it has what it needs, which flagged every tile of a healthy app.
-      if (status === undefined && request.failure()?.errorText.includes('ERR_ABORTED')) {
-        const headers = request.headers()
-        if (
-          headers['next-router-prefetch'] !== undefined ||
-          headers.rsc !== undefined ||
-          /prefetch/i.test(headers.purpose ?? headers['sec-purpose'] ?? '')
-        )
-          return
-      }
+      if (
+        status === undefined &&
+        isAbortedPrefetch(request.failure()?.errorText, request.url(), request.headers())
+      )
+        return
       recordedRequests.add(request)
       requestErrors.push({
         url: safeUrl(request.url()).slice(0, 500),
