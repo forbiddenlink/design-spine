@@ -200,3 +200,34 @@ describe('inherited boundaries, not-found and partial', () => {
     expect(all.routes.find((r) => r.path === '/')?.states.map((s) => s.name)).toContain('partial')
   })
 })
+
+describe('root error and loading boundaries', () => {
+  const app = mkdtempSync(join(tmpdir(), 'spine-routes-root-'))
+  for (const p of [
+    'page.tsx',
+    'error.tsx',
+    'loading.tsx',
+    'global-error.tsx',
+    'privacy/page.tsx',
+    'dashboard/error.tsx',
+    'dashboard/settings/page.tsx',
+  ]) {
+    mkdirSync(join(app, p, '..'), { recursive: true })
+    writeFileSync(join(app, p), 'export default function P(){return null}')
+  }
+  afterAll(() => rmSync(app, { recursive: true, force: true }))
+  const scanned = scanRoutes(app)
+  it('applies a root error.tsx and loading.tsx to / only, not to every route', () => {
+    expect(scanned.special?.['/']).toEqual({ loading: true, error: true })
+    expect(scanned.special?.['/privacy']).toEqual({ loading: false, error: false })
+    const states = (path: string): string[] =>
+      draftManifest(scanned)
+        .routes.find((r) => r.path === path)
+        ?.states.map((s) => s.name) ?? []
+    expect(states('/privacy')).toEqual(['ideal'])
+    expect(states('/')).toEqual(['ideal', 'loading', 'error'])
+  })
+  it('keeps nested inheritance when a root boundary also exists', () => {
+    expect(scanned.special?.['/dashboard/settings']).toEqual({ loading: false, error: true })
+  })
+})
