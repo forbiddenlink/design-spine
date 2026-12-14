@@ -62,7 +62,8 @@ function segmentToUrl(seg: string): string | null | 'skip' {
 export function scanRoutes(appDir: string): ScannedRoutes {
   const found = new Set<string>()
   const special: Record<string, { loading: boolean; error: boolean }> = {}
-  // A segment's loading and error boundaries also wrap every page below it.
+  // A nested segment's loading and error boundaries also wrap every page below it. The app root's
+  // do not: a root error.tsx is a catch-all boundary, so only `/` gets the todo state from it.
   const walk = (
     dir: string,
     segs: string[],
@@ -94,7 +95,7 @@ export function scanRoutes(appDir: string): ScannedRoutes {
       if (e === 'node_modules' || !isRealDir(full)) continue
       const seg = segmentToUrl(e)
       if (seg === 'skip') continue
-      walk(full, seg === null ? segs : [...segs, seg], flags)
+      walk(full, seg === null ? segs : [...segs, seg], dir === appDir ? inherited : flags)
     }
   }
   walk(appDir, [])
