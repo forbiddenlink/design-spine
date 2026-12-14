@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { findBlankBoxes, regionVariance } from '../src/lib/blank.ts'
+import { findBlankBoxes, findBlankPage, regionVariance } from '../src/lib/blank.ts'
 
 function solid(w: number, h: number, rgb: [number, number, number]): PNG {
   const p = new PNG({ width: w, height: h })
@@ -63,5 +63,25 @@ describe('findBlankBoxes', () => {
     const spacer = { x: 78, y: 811, w: 1124, h: 89 }
     const emptyCard = { x: 78, y: 100, w: 600, h: 300 }
     expect(findBlankBoxes(p, [spacer, emptyCard])).toEqual([emptyCard])
+  })
+})
+
+describe('findBlankPage', () => {
+  it('flags a viewport that is one flat color from edge to edge', () => {
+    const p = solid(390, 844, [242, 241, 236])
+    expect(findBlankPage(p)).toEqual({ x: 0, y: 0, w: 390, h: 844 })
+  })
+  it('flags a wide flat viewport even though it is not a strip', () => {
+    expect(findBlankPage(solid(1280, 800, [242, 241, 236]))).toEqual({
+      x: 0,
+      y: 0,
+      w: 1280,
+      h: 800,
+    })
+  })
+  it('does not flag a page with a small amount of content', () => {
+    const p = solid(1280, 800, [242, 241, 236])
+    noisy(p, 100, 100, 200, 40)
+    expect(findBlankPage(p)).toBeNull()
   })
 })

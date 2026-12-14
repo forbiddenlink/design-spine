@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { type Browser, type BrowserContext, chromium, type Request } from 'playwright'
 import { PNG } from 'pngjs'
 import { ariaFileFor } from './aria.ts'
-import { findBlankBoxes } from './blank.ts'
+import { findBlankBoxes, findBlankPage } from './blank.ts'
 import { sha256 } from './hash.ts'
 import { fingerprint, validateManifest } from './manifest.ts'
 import { routeSlug, tileFilename, tileId } from './names.ts'
@@ -776,7 +776,13 @@ async function captureTile(
       }))
     tile.brokenImages = m.brokenImages.map(redactUrls)
     tile.textClipped = m.textClipped
-    const boxes = findBlankBoxes(PNG.sync.read(buf), m.candidates.map(toImage))
+    const shot = PNG.sync.read(buf)
+    const boxes = findBlankBoxes(shot, m.candidates.map(toImage))
+    // A fully blank page has no candidates to contrast with, so check the whole screenshot.
+    if (!boxes.length) {
+      const page = findBlankPage(shot)
+      if (page) boxes.push(page)
+    }
     tile.blankRegions = { count: boxes.length, boxes }
     tile.consoleErrors = [...new Set(tile.consoleErrors)].slice(0, 5)
     tile.pageErrors = [...new Set(tile.pageErrors)].slice(0, 5)

@@ -39,3 +39,15 @@ export const STRIP_RATIO = 8
 export function findBlankBoxes(png: PNG, candidates: Box[], maxVariance = BLANK_VARIANCE): Box[] {
   return candidates.filter((b) => b.w < b.h * STRIP_RATIO && regionVariance(png, b) <= maxVariance)
 }
+
+/** A whole page this flat is blank, not merely spacious; sparse real content stays far above it. */
+export const BLANK_PAGE_VARIANCE = 1
+
+/**
+ * Candidate boxes are DOM elements, so a page with nothing rendered has none to test. Check the
+ * whole image instead and return one box covering it when it is a single color or near it.
+ */
+export function findBlankPage(png: PNG, maxVariance = BLANK_PAGE_VARIANCE): Box | null {
+  const box = { x: 0, y: 0, w: png.width, h: png.height }
+  return regionVariance(png, box, 0) <= maxVariance ? box : null
+}
