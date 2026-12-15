@@ -8,7 +8,7 @@ import { type CauseGroup, type CauseInput, changeShape, groupByCause } from './c
 import { compareImages, ignoredBoxes, largestChangedRegion } from './diff.ts'
 import { compatibleProvenance, findingsMatch } from './gate.ts'
 import { containedPng, readJson } from './runs.ts'
-import type { Box, Provenance, RunRecord } from './types.ts'
+import type { BaselineEntry, Box, RunRecord } from './types.ts'
 
 export interface ComparisonEntry {
   status:
@@ -147,20 +147,9 @@ export function* comparisonSteps(
     Number.isSafeInteger(config?.maxRegionPixels) && (config?.maxRegionPixels ?? 0) > 0
       ? config?.maxRegionPixels
       : undefined
-  const manifest = readJson<{
-    tiles?: Record<
-      string,
-      {
-        run?: string
-        findings?: string[]
-        approvedAt?: string
-        provenance?: Provenance
-        recipeHash?: string
-        ariaHash?: string
-        masks?: Box[]
-      }
-    >
-  }>(join(baselineDir, 'manifest.json'))
+  const manifest = readJson<{ tiles?: Record<string, BaselineEntry> }>(
+    join(baselineDir, 'manifest.json'),
+  )
   const tiles: Record<string, ComparisonEntry> = {}
   const images = new Map<string, Uint8Array>()
   const shapes = new Map<string, string | null>()

@@ -3,7 +3,6 @@ import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { chromium } from 'playwright'
 import { loadManifest } from '../lib/capture.ts'
-import { validateManifest } from '../lib/manifest.ts'
 import { plainPages } from '../lib/plain-pages.ts'
 import {
   buildNorms,
@@ -54,7 +53,7 @@ async function measureAll(urls: string[]): Promise<{ url: string; tokens: PageTo
 }
 
 function projectUrls(manifestPath: string): { route: string; url: string }[] {
-  return plainPages(validateManifest(loadManifest(resolve(root, manifestPath)), root))
+  return plainPages(loadManifest(resolve(root, manifestPath), root))
 }
 
 export function registerRefs(program: Command): void {

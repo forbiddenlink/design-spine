@@ -12,7 +12,7 @@ import {
 import { evaluateGate } from './gate.ts'
 import { sha256 } from './hash.ts'
 import { baselinesDir, loadBaselineManifest, loadReview, loadRun } from './runs.ts'
-import type { Box, Provenance } from './types.ts'
+import type { BaselineEntry, Box } from './types.ts'
 
 export interface DiffRow {
   id: string
@@ -56,13 +56,7 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
   const run = loadRun(dir)
   const bdir = baselinesDir(o.root)
   mkdirSync(join(dir, 'diff'), { recursive: true })
-  const baselineManifest = loadBaselineManifest<{
-    provenance?: Provenance
-    recipeHash?: string
-    imageHash?: string
-    ariaHash?: string
-    masks?: Box[]
-  }>(join(bdir, 'manifest.json'))
+  const baselineManifest = loadBaselineManifest<BaselineEntry>(join(bdir, 'manifest.json'))
   const rows: DiffRow[] = []
   let failed = 0
   for (const [index, t] of run.tiles.entries()) {

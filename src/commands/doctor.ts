@@ -2,7 +2,6 @@ import { resolve } from 'node:path'
 import type { Command } from 'commander'
 import { loadManifest, planJobs } from '../lib/capture.ts'
 import { unfinishedLines } from '../lib/doctor.ts'
-import { validateManifest } from '../lib/manifest.ts'
 import { guard, root } from './shared.ts'
 
 export function registerDoctor(program: Command): void {
@@ -22,7 +21,7 @@ export function registerDoctor(program: Command): void {
 
 /** Prints the coverage report. Returns false when coverage is unfinished (doctor exits 1). */
 export function doctorAction(o: { manifest: string; verbose?: boolean }): boolean {
-  const manifest = validateManifest(loadManifest(resolve(root, o.manifest)), root)
+  const manifest = loadManifest(resolve(root, o.manifest), root)
   const { jobs, coverage } = planJobs(manifest)
   const skipped = coverage.filter((entry) => entry.outcome === 'skipped')
   const excluded = coverage.filter((entry) => entry.outcome === 'excluded')

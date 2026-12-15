@@ -1,5 +1,5 @@
 import { baselineFindings } from './runs.ts'
-import type { Provenance, ReviewFile, RunRecord, Tile } from './types.ts'
+import type { BaselineEntry, Provenance, ReviewFile, RunRecord, Tile } from './types.ts'
 
 export function compatibleProvenance(a?: Provenance, b?: Provenance): boolean {
   return (
@@ -23,17 +23,7 @@ export function evaluateGate(
   run: RunRecord,
   review: ReviewFile,
   rows: { id: string; result: string }[],
-  baselines: Record<
-    string,
-    | {
-        provenance?: Provenance
-        recipeHash?: string
-        imageHash?: string
-        /** Automatic findings the approver accepted with this baseline. */
-        findings?: string[]
-      }
-    | undefined
-  > = {},
+  baselines: Record<string, BaselineEntry | undefined> = {},
 ): string[] {
   const reasons: string[] = []
   if (!run.coverage?.length) reasons.push('Coverage unknown; recapture with this version.')

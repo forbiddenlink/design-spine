@@ -3,9 +3,10 @@ import { join } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import type { DiffRow } from './lib/diff-run.ts'
 import { anchorOf, buildHandoff } from './lib/handoff.ts'
 import { loadReview, loadRun, resolveRunDir, runIdOf, summarizeRun } from './lib/runs.ts'
-import type { Box, ReviewFile, RunRecord } from './lib/types.ts'
+import type { ReviewFile, RunRecord } from './lib/types.ts'
 
 /**
  * Read-only MCP server. It only calls loaders that read (resolveRunDir, loadRun,
@@ -79,14 +80,6 @@ const REASONS: Record<string, string> = {
   unreadable: 'a baseline or capture PNG could not be decoded',
 }
 
-interface DiffFileRow {
-  id: string
-  result: string
-  ratio: string
-  diffImage?: string
-  box?: Box
-}
-
 /** Changed, new and failed tiles from the diff.json that `spine diff` wrote; never runs a diff. */
 export function spineChangedTiles(root: string, runId?: string) {
   const dir = resolveRunDir(root, runId)
@@ -96,7 +89,7 @@ export function spineChangedTiles(root: string, runId?: string) {
     throw new Error(
       `No diff.json for run ${run.id}. Run \`spine diff --run ${runIdOf(dir)}\` first.`,
     )
-  const diff = JSON.parse(readFileSync(file, 'utf8')) as { policy?: string; rows?: DiffFileRow[] }
+  const diff = JSON.parse(readFileSync(file, 'utf8')) as { policy?: string; rows?: DiffRow[] }
   const tiles = (diff.rows ?? [])
     .filter((r) => r.result !== 'ok')
     .map((r) => ({

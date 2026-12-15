@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { ariaFileFor } from './aria.ts'
 import { sha256 } from './hash.ts'
 import { baselineFindings, baselinesDir, writeJson } from './runs.ts'
-import type { ReviewFile, RunRecord, Tile } from './types.ts'
+import type { BaselineEntry, ReviewFile, RunRecord, Tile } from './types.ts'
 
 export interface Promotion {
   tile: Tile
@@ -50,7 +50,7 @@ export function promoteBaselines(
   root: string,
   run: RunRecord,
   selected: Promotion[],
-  manifest: { tiles: Record<string, unknown> },
+  manifest: { tiles: Record<string, BaselineEntry> },
 ): number {
   const bdir = baselinesDir(root)
   mkdirSync(bdir, { recursive: true })

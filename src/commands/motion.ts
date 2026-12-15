@@ -3,7 +3,6 @@ import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
 import { chromium } from 'playwright'
 import { loadManifest } from '../lib/capture.ts'
-import { validateManifest } from '../lib/manifest.ts'
 import {
   type CombinedMotion,
   combineRuns,
@@ -62,7 +61,7 @@ export function registerMotion(program: Command): void {
           if (!Number.isInteger(runs) || runs < 1 || runs > 20) {
             throw new Error(`--runs must be a whole number from 1 to 20, got "${o.runs}".`)
           }
-          const manifest = validateManifest(loadManifest(resolve(root, o.manifest)), root)
+          const manifest = loadManifest(resolve(root, o.manifest), root)
           const targets = plainPages(manifest)
           if (!targets.length) throw new Error('No plain page load to measure in this manifest.')
           const outDir = join(spineDir(root), 'motion')

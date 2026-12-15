@@ -144,6 +144,21 @@ export interface Provenance {
   policy: CapturePolicy
 }
 
+/** One approved tile in baselines/manifest.json, written by `spine approve`. */
+export interface BaselineEntry {
+  file?: string
+  imageHash?: string
+  /** Run the tile was approved from. */
+  run?: string
+  approvedAt?: string
+  provenance?: Provenance
+  recipeHash?: string
+  ariaHash?: string
+  masks?: Box[]
+  /** Automatic findings the approver accepted with this baseline. */
+  findings?: string[]
+}
+
 export interface RunRecord {
   id: string
   startedAt: string

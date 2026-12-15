@@ -986,6 +986,7 @@ export function readManifestJson(path: string): unknown {
   }
 }
 
-export function loadManifest(path: string): Manifest {
-  return validateManifest(readManifestJson(path))
+/** Read and validate a manifest; `root` also checks paths it names against the project. */
+export function loadManifest(path: string, root?: string): Manifest {
+  return validateManifest(readManifestJson(path), root)
 }
