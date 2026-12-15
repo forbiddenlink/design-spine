@@ -13,7 +13,7 @@ interface DiffOptions {
   pixelThreshold: string
   allowSubtle?: boolean
   strict?: boolean
-  requireBaselines?: boolean
+  allowNew?: boolean
   maxRegion?: string
   summary?: string
   reportArtifact?: string
@@ -40,9 +40,11 @@ export function registerDiff(program: Command): void {
       'report changes hidden by the per-pixel tolerance as "subtle" without failing',
     )
     .option(
-      '--require-baselines',
-      'fail when a captured tile has no baseline, without requiring a new review',
+      '--allow-new',
+      'report a captured tile with no baseline as "new" without failing (the default fails it)',
     )
+    // Missing baselines fail by default since 0.7; the flag stays so existing workflows keep running.
+    .option('--require-baselines', 'default; kept for existing workflows')
     .option(
       '--strict',
       'also require complete coverage, human approval and compatible baseline provenance',
@@ -79,7 +81,7 @@ export function registerDiff(program: Command): void {
           pixelThreshold,
           allowSubtle: o.allowSubtle,
           strict: o.strict,
-          requireBaselines: o.requireBaselines,
+          allowNew: o.allowNew,
           maxRegionPixels,
         })
         const failed = failedComparisons + (reasons.length ? 1 : 0)
@@ -101,7 +103,7 @@ export function registerDiff(program: Command): void {
         const fresh = rows.filter((r) => r.result === 'new').length
         if (fresh && !o.strict)
           console.warn(
-            `${fresh} tiles have no baseline. Run \`spine approve\` after review. Use --require-baselines to fail on missing baselines, or --strict for complete sign-off.`,
+            `${fresh} tiles have no baseline. Run \`spine approve\` after review. ${o.allowNew ? '--allow-new: not counted as failures.' : 'Pass --allow-new to report them without failing.'}`,
           )
         if (orphans.length && !o.strict)
           console.warn(

@@ -130,7 +130,7 @@ Then:
 1. Delete the `LOST_PIXEL_API_KEY` secret from the repository if you no longer use the platform.
 2. Commit `design-spine.json` and `.design-spine/baselines/`. Baselines live in your repository, not on a server.
 3. Capture your baselines with `spine capture --docker`. The action captures in the same pinned Linux image by default, so a baseline approved on your laptop matches CI. See [Matching CI baselines](USAGE.md#matching-ci-baselines).
-4. Optional inputs: `comment: "true"` posts one sticky pull request comment, `commit-status: "true"` posts a `design-spine` status you can require in branch protection, and `require-baselines: "true"` fails when a captured screen has no baseline.
+4. Optional inputs: `comment: "true"` posts one sticky pull request comment, `commit-status: "true"` posts a `design-spine` status you can require in branch protection, and `allow-new: "true"` reports a captured screen with no baseline as new instead of failing the job.
 
 The job fails when any screen differs from its approved baseline. It uploads two artifacts, `design-spine-run` and `design-spine-report`. A reviewer opens the report, a single offline HTML file, instead of unzipping the run.
 

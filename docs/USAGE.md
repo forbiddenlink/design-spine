@@ -15,7 +15,7 @@ spine critique --only-flagged --limit 8     # optional vision pass through the c
 spine review                                # http://localhost:4747 contact sheet
 spine approve                               # approved tiles -> .design-spine/baselines/
 spine diff --threshold 0.002                # compatible pixel-only check
-spine diff --require-baselines              # fail on new screens, no fresh approval required
+spine diff --allow-new                      # report screens with no baseline as new instead of failing
 spine diff --strict                         # complete, approved, compatible evidence gate
 spine diff --summary summary.md             # also append a Markdown summary (used for the CI job summary)
 spine report --out review.html              # portable offline evidence and saved decisions
@@ -245,7 +245,7 @@ When `accessibility` is enabled, axe scans the rendered state for WCAG 2/2.1 A/A
 
 ## Complete sign-off and evidence inspection
 
-Use `spine diff --require-baselines` in CI to fail on missing baselines as well as changed or unreadable captures. Unchanged screens do not need a new review in that run. The GitHub Action exposes the same opt-in policy as `require-baselines: "true"`. This does not require full coverage or matching provenance; use `--strict` for those guarantees. When both flags are present, strict sign-off still applies. The recorded diff and job summary identify the selected policy.
+`spine diff` fails on a captured screen with no baseline, as well as on changed or unreadable captures. Unchanged screens do not need a new review in that run. To report new screens without failing, pass `--allow-new` (the GitHub Action input is `allow-new: "true"`). Before 0.7 this was reversed: missing baselines passed unless you set `--require-baselines`, which is still accepted. This does not require full coverage or matching provenance; use `--strict` for those guarantees. When both flags are present, strict sign-off still applies. The recorded diff and job summary identify the selected policy.
 
 Default `diff` retains its prior behavior: new tiles are reported without failing solely for missing baselines. `diff --strict` requires known full coverage, every non-excluded tile captured and human-approved, unchanged pixel results, verified original image hashes, matching capture recipes and compatible browser/runtime/platform/policy. Unfinished, failed, filtered, unstable, pending, rejected, missing-baseline, changed-size and incompatible evidence fail. Only explicit manifest exclusions with reasons are permitted. An approved baseline whose screen is no longer in the run (its route or state was removed or renamed) also fails strict; plain `diff` warns about it. To retire such a screen, delete its PNG and its entry in `.design-spine/baselines/manifest.json`. Legacy runs remain readable but cannot pass strict mode; recapture and review them. No command automatically changes review decisions.
 

@@ -32,7 +32,8 @@ export interface DiffRunOptions {
   pixelThreshold: number
   allowSubtle?: boolean
   strict?: boolean
-  requireBaselines?: boolean
+  /** Report a tile with no baseline as `new` without failing. The default fails it. */
+  allowNew?: boolean
   /** Fail a tile whose largest changed cluster holds more pixels than this, whatever the ratio. */
   maxRegionPixels?: number
 }
@@ -94,7 +95,7 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
     }
     if (!existsSync(bp)) {
       rows.push({ id: t.id, result: 'new', ratio: '-' })
-      if (o.requireBaselines) failed++
+      if (!o.allowNew) failed++
       continue
     }
     const baseline = readFileSync(bp)
@@ -188,7 +189,7 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
   return {
     rows,
     failedComparisons: failed,
-    policy: o.strict ? 'strict' : o.requireBaselines ? 'require-baselines' : 'pixels',
+    policy: o.strict ? 'strict' : o.allowNew ? 'pixels' : 'require-baselines',
     gateReasons,
     orphans,
   }

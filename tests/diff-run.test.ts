@@ -44,7 +44,13 @@ function fixture(): string {
 describe('diffRun', () => {
   it('classifies each tile and writes a diff image only for the changed one', async () => {
     const dir = fixture()
-    const result = await diffRun({ root, dir, threshold: 0.002, pixelThreshold: 0.1 })
+    const result = await diffRun({
+      root,
+      dir,
+      threshold: 0.002,
+      pixelThreshold: 0.1,
+      allowNew: true,
+    })
     expect(result.rows.map((r) => [r.id, r.result])).toEqual([
       ['same', 'ok'],
       ['changed', 'CHANGED'],
@@ -57,15 +63,9 @@ describe('diffRun', () => {
     expect(existsSync(join(dir, 'diff/same.png'))).toBe(false)
   })
 
-  it('counts a missing baseline as a failure only with requireBaselines', async () => {
+  it('counts a missing baseline as a failure unless allowNew', async () => {
     const dir = fixture()
-    const result = await diffRun({
-      root,
-      dir,
-      threshold: 0.002,
-      pixelThreshold: 0.1,
-      requireBaselines: true,
-    })
+    const result = await diffRun({ root, dir, threshold: 0.002, pixelThreshold: 0.1 })
     expect(result.failedComparisons).toBe(2)
     expect(result.policy).toBe('require-baselines')
   })
@@ -97,6 +97,7 @@ describe('orphan baselines', () => {
       dir,
       threshold: 0.002,
       pixelThreshold: 0.1,
+      allowNew: true,
     })
     expect(result.orphans).toEqual(['removed'])
     expect(result.gateReasons).toEqual([])

@@ -194,7 +194,7 @@ describe('diff --json', () => {
         ],
       }),
     )
-    const result = spawnSync('bun', [cli, 'diff', '--run', dir, '--json'], {
+    const result = spawnSync('bun', [cli, 'diff', '--run', dir, '--json', '--allow-new'], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, SPINE_CWD: root },
@@ -218,7 +218,7 @@ describe('diff --json', () => {
 })
 
 describe('coverage-aware commands', () => {
-  it('requires baselines without requiring a new review of unchanged captures', () => {
+  it('fails a missing baseline by default, without requiring a new review of unchanged captures', () => {
     const dir = join(root, '.design-spine/runs/require-baselines')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'required.png'), image(0))
@@ -229,8 +229,9 @@ describe('coverage-aware commands', () => {
         tiles: [{ id: 'required', file: 'required.png' }],
       }),
     )
-    const args = ['diff', '--run', dir, '--require-baselines']
-    expect(command(['diff', '--run', dir]).status).toBe(0)
+    const args = ['diff', '--run', dir]
+    expect(command([...args, '--allow-new']).status).toBe(0)
+    expect(command([...args, '--require-baselines']).status).toBe(1)
     expect(command(args).status).toBe(1)
     expect(JSON.parse(readFileSync(join(dir, 'diff.json'), 'utf8')).policy).toBe(
       'require-baselines',
@@ -492,7 +493,7 @@ describe('first-run ergonomics', () => {
     expect(command(['report', '--run', run, '--out', out]).status).toBe(2)
     expect(command(['report', '--run', run, '--out', out, '--force']).status).toBe(0)
   })
-  it('non-strict diff warns about tiles without a baseline', () => {
+  it('diff fails on tiles without a baseline and says how to approve or allow them', () => {
     const dir = join(root, '.design-spine/runs/fresh')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'fresh-tile.png'), image(0))
@@ -501,8 +502,9 @@ describe('first-run ergonomics', () => {
       JSON.stringify({ id: 'fresh', tiles: [{ id: 'fresh-tile', file: 'fresh-tile.png' }] }),
     )
     const result = command(['diff', '--run', dir])
-    expect(result.status).toBe(0)
+    expect(result.status).toBe(1)
     expect(result.text).toContain('1 tiles have no baseline. Run `spine approve` after review')
+    expect(result.text).toContain('Pass --allow-new')
   })
   it('lint and status default to app when there is no src', () => {
     const dir = project({ 'app/x.tsx': 'export const x = <div className="p-[13px]" />' })

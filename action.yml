@@ -20,7 +20,11 @@ inputs:
     required: false
     default: "false"
   require-baselines:
-    description: Fail when a captured screen has no baseline, without requiring human approval of unchanged screens in this run.
+    description: Kept for existing workflows. A captured screen with no baseline fails by default; use allow-new to report it without failing.
+    required: false
+    default: "false"
+  allow-new:
+    description: Report a captured screen that has no baseline as "new" without failing the job.
     required: false
     default: "false"
   allow-subtle:
@@ -92,6 +96,7 @@ runs:
       env:
         SPINE_STRICT: ${{ inputs.strict }}
         SPINE_REQUIRE_BASELINES: ${{ inputs.require-baselines }}
+        SPINE_ALLOW_NEW: ${{ inputs.allow-new }}
         SPINE_ALLOW_SUBTLE: ${{ inputs.allow-subtle }}
         SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
         SPINE_REPORT_ARTIFACT: design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
@@ -101,7 +106,9 @@ runs:
         # Only with a suffix: a pinned older CLI has no --report-artifact and would reject it.
         if [ -n "$SPINE_NAME_SUFFIX" ]; then args+=(--report-artifact "$SPINE_REPORT_ARTIFACT"); fi
         if [ "$SPINE_STRICT" = "true" ]; then args+=(--strict); fi
+        # Still forwarded: a pinned CLI before 0.7 passes missing baselines unless told otherwise.
         if [ "$SPINE_REQUIRE_BASELINES" = "true" ]; then args+=(--require-baselines); fi
+        if [ "$SPINE_ALLOW_NEW" = "true" ]; then args+=(--allow-new); fi
         if [ "$SPINE_ALLOW_SUBTLE" = "true" ]; then args+=(--allow-subtle); fi
         spine diff "${args[@]}"
     - name: Summarize capture-only run

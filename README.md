@@ -93,7 +93,7 @@ MCP clients get the same data from `spine_rejections` (read-only, optional `incl
 
 ```bash
 spine approve           # approved tiles become baselines
-spine diff              # exit 1 when a screen differs from its approved baseline, including faint color shifts
+spine diff              # exit 1 when a screen differs from its approved baseline or has none, including faint color shifts
 spine diff --strict     # also require full coverage and a person's approval on this run
 spine report --out review.html   # portable offline record of what was approved and why
 ```
