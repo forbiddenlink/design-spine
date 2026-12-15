@@ -7,7 +7,7 @@ import {
   compareImages,
   exactChangedBounds,
   ignoredBoxes,
-  largestChangedRegion,
+  pixelVerdict,
 } from './diff.ts'
 import { evaluateGate } from './gate.ts'
 import { sha256 } from './hash.ts'
@@ -144,20 +144,9 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
     const diffImage = join(dir, 'diff', t.file)
     const wroteDiff = !!r.diff && r.diffPixels > 0
     if (r.diff && wroteDiff) writeFileSync(diffImage, PNG.sync.write(r.diff))
-    const regionTooLarge =
-      o.maxRegionPixels !== undefined &&
-      !r.exceeds &&
-      !!r.diff &&
-      r.diffPixels > o.maxRegionPixels &&
-      largestChangedRegion(r.diff) > o.maxRegionPixels
-    if (r.exceeds || regionTooLarge || (r.subtle && !o.allowSubtle)) failed++
-    const pixels = r.sizeMismatch
-      ? 'size-changed'
-      : r.exceeds || regionTooLarge
-        ? 'CHANGED'
-        : r.subtle
-          ? 'subtle'
-          : 'ok'
+    const verdict = pixelVerdict(r, o.maxRegionPixels)
+    if (verdict !== 'unchanged' && !(verdict === 'subtle' && o.allowSubtle)) failed++
+    const pixels = verdict === 'changed' ? 'CHANGED' : verdict === 'unchanged' ? 'ok' : verdict
     const structure =
       (pixels === 'ok' || (pixels === 'subtle' && o.allowSubtle)) && structureChanged()
     if (structure) failed++
@@ -171,7 +160,9 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
     rows.push({
       id: t.id,
       result: structure ? 'structure-changed' : pixels,
-      ratio: r.sizeMismatch ? '-' : (r.subtle ? (r.exactRatio ?? 0) : r.ratio).toFixed(5),
+      ratio: r.sizeMismatch
+        ? '-'
+        : (pixels === 'subtle' ? (r.exactRatio ?? 0) : r.ratio).toFixed(5),
       ...(wroteDiff ? { diffImage } : {}),
       ...(box ? { box } : {}),
     })

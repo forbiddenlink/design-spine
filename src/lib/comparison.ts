@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads'
 import { PNG } from 'pngjs'
 import { ariaIntact, structureDiff } from './aria.ts'
 import { type CauseGroup, type CauseInput, changeShape, groupByCause } from './cause.ts'
-import { compareImages, ignoredBoxes, largestChangedRegion } from './diff.ts'
+import { compareImages, ignoredBoxes, pixelVerdict } from './diff.ts'
 import { compatibleProvenance, findingsMatch } from './gate.ts'
 import { containedPng, readJson } from './runs.ts'
 import type { BaselineEntry, Box, RunRecord } from './types.ts'
@@ -174,16 +174,10 @@ export function* comparisonSteps(
       const baselineMeta = manifest?.tiles?.[tile.id]
       const ignored = ignoredBoxes(tile, baselineMeta?.masks)
       let result = compareImages(baseImage, currentImage, threshold, pixelThreshold, ignored)
-      if (
-        maxRegion !== undefined &&
-        !result.exceeds &&
-        result.diff &&
-        result.diffPixels > maxRegion &&
-        largestChangedRegion(result.diff) > maxRegion
-      )
-        result = { ...result, exceeds: true }
+      // diff --max-region fails a tile on one large changed area; review calls it changed too.
+      const verdict = pixelVerdict(result, maxRegion)
       // A subtle change has no perceptual diff pixels to show; render exact differences instead.
-      const subtle = !!result.subtle
+      const subtle = verdict === 'subtle'
       // Keep the exact ratio diff reported; the evidence pass only supplies the image and regions.
       if (subtle)
         result = {
@@ -199,17 +193,14 @@ export function* comparisonSteps(
       const key = `${snapshot}/${encodeURIComponent(tile.id)}`
       images.set(`baseline/${key}`, baseline)
       const entry: ComparisonEntry = {
-        status: result.sizeMismatch
-          ? 'size-changed'
-          : subtle
-            ? 'subtle'
-            : result.exceeds
-              ? 'changed'
-              : unverified
-                ? 'structure-unverified'
-                : structure.length
-                  ? 'structure-changed'
-                  : 'unchanged',
+        status:
+          verdict !== 'unchanged'
+            ? verdict
+            : unverified
+              ? 'structure-unverified'
+              : structure.length
+                ? 'structure-changed'
+                : 'unchanged',
         baselineUrl: `/comparison/baseline/${key}`,
         baselineRun: manifest?.tiles?.[tile.id]?.run,
         approvedAt: manifest?.tiles?.[tile.id]?.approvedAt,

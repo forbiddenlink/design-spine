@@ -185,3 +185,22 @@ export function exactChangedBounds(a: PNG, b: PNG): Box | null {
       a.data[i + 3] !== b.data[i + 3],
   )
 }
+
+export type PixelVerdict = 'size-changed' | 'changed' | 'subtle' | 'unchanged'
+
+/**
+ * What a pixel comparison means. `spine diff` and the review UI both call this, so CI and the
+ * reviewer never disagree about a tile. A change over the region cap is a change even when its
+ * exact bytes also count as subtle.
+ */
+export function pixelVerdict(r: DiffResult, maxRegionPixels?: number): PixelVerdict {
+  if (r.sizeMismatch) return 'size-changed'
+  const regionTooLarge =
+    maxRegionPixels !== undefined &&
+    !r.exceeds &&
+    !!r.diff &&
+    r.diffPixels > maxRegionPixels &&
+    largestChangedRegion(r.diff) > maxRegionPixels
+  if (r.exceeds || regionTooLarge) return 'changed'
+  return r.subtle ? 'subtle' : 'unchanged'
+}
