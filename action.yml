@@ -24,7 +24,7 @@ inputs:
     required: false
     default: "false"
   allow-new:
-    description: Report a captured screen that has no baseline as "new" without failing the job.
+    description: Report a captured screen that has no baseline as "new" without failing the job. Needs design-spine 0.7 or newer.
     required: false
     default: "false"
   allow-subtle:

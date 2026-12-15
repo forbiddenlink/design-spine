@@ -103,7 +103,7 @@ export function registerDiff(program: Command): void {
         const fresh = rows.filter((r) => r.result === 'new').length
         if (fresh && !o.strict)
           console.warn(
-            `${fresh} tiles have no baseline. Run \`spine approve\` after review. ${o.allowNew ? '--allow-new: not counted as failures.' : 'Pass --allow-new to report them without failing.'}`,
+            `${fresh} tiles have no baseline. Run \`spine approve\` after review. ${o.allowNew ? 'They do not fail the run (--allow-new).' : 'Pass --allow-new to report them without failing.'}`,
           )
         if (orphans.length && !o.strict)
           console.warn(

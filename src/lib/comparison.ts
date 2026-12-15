@@ -174,7 +174,6 @@ export function* comparisonSteps(
       const baselineMeta = manifest?.tiles?.[tile.id]
       const ignored = ignoredBoxes(tile, baselineMeta?.masks)
       let result = compareImages(baseImage, currentImage, threshold, pixelThreshold, ignored)
-      // diff --max-region fails a tile on one large changed area; review calls it changed too.
       const verdict = pixelVerdict(result, maxRegion)
       // A subtle change has no perceptual diff pixels to show; render exact differences instead.
       const subtle = verdict === 'subtle'
