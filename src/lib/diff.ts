@@ -126,7 +126,7 @@ export function compareImages(
  * at most 8 unchanged rows form one cluster, the same grouping the review's Changed area uses.
  * A page ratio hides a changed button on a long page; this count does not depend on page size.
  */
-export function largestChangedRegion(diff: PNG): number {
+function largestChangedRegion(diff: PNG): number {
   let largest = 0
   let current = 0
   let lastRow = Number.NEGATIVE_INFINITY
