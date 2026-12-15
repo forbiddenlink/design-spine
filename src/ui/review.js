@@ -2,6 +2,7 @@ const state = {
   run: null,
   review: {},
   critique: {},
+  flags: {},
   motion: null,
   comparison: {},
   comparisonLoading: false,
@@ -87,36 +88,9 @@ const comparisonLabels = {
   unavailable: 'Comparison unavailable',
 }
 
+/** Why a tile needs a look. The server sends the list (runs.ts flagReasons); this only capitalizes. */
 function flags(t) {
-  const f = []
-  if (t.accessibility?.error) f.push(t.accessibility.error)
-  if (t.accessibility?.violations.length)
-    f.push(`${t.accessibility.violations.length} automated accessibility findings`)
-  if (t.stability === 'unstable') f.push('Capture did not stabilize')
-  if (t.error) f.push(`Capture failed: ${t.error}`)
-  if (t.status === 0 && !t.error) f.push('No response')
-  if (t.expectedStatus) {
-    if (t.status && t.status !== t.expectedStatus)
-      f.push(`HTTP ${t.status}, expected ${t.expectedStatus}`)
-  } else if (t.status >= 400) f.push(`HTTP ${t.status}`)
-  if (t.overflowX)
-    f.push(
-      t.overflowOffenders?.[0]
-        ? `Horizontal overflow from ${t.overflowOffenders[0].selector} (${t.overflowOffenders[0].cssWidth ?? t.overflowOffenders[0].box.w}px wide)`
-        : 'Horizontal overflow',
-    )
-  if (t.blankRegions.count)
-    f.push(`${t.blankRegions.count} blank region${t.blankRegions.count > 1 ? 's' : ''}`)
-  if (t.brokenImages.length)
-    f.push(`${t.brokenImages.length} broken image${t.brokenImages.length > 1 ? 's' : ''}`)
-  if (t.consoleErrors.length)
-    f.push(`${t.consoleErrors.length} console error${t.consoleErrors.length > 1 ? 's' : ''}`)
-  if (t.pageErrors.length)
-    f.push(`${t.pageErrors.length} page error${t.pageErrors.length > 1 ? 's' : ''}`)
-  if (t.requestErrors?.length)
-    f.push(`${t.requestErrors.length} failed request${t.requestErrors.length > 1 ? 's' : ''}`)
-  if (t.redirectedTo) f.push(`Redirected to ${t.redirectedTo}`)
-  return f
+  return (state.flags[t.id] || []).map((text) => text.charAt(0).toUpperCase() + text.slice(1))
 }
 const isFlagged = (t) => flags(t).length > 0
 /** Filters live in the URL so a reload or a shared link reopens the same review queue. */
@@ -208,6 +182,7 @@ async function load() {
   state.run = null
   state.review = {}
   state.critique = {}
+  state.flags = {}
   state.motion = null
   state.comparison = {}
   $('#cards').setAttribute('aria-busy', 'true')
@@ -226,6 +201,7 @@ async function load() {
     state.run = data.run
     state.review = data.review?.tiles || {}
     state.critique = data.critique?.tiles || {}
+    state.flags = data.flags || {}
     state.motion = data.motion || null
     if (!selectedRun() && data.runKey) {
       const url = new URL(location.href)

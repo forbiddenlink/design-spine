@@ -99,6 +99,7 @@ export function startReviewServer(initialRunDir: string, port: number) {
           comparison: comparison?.report,
           review: loadReview(runDir),
           critique: loadCritique(runDir),
+          flags: Object.fromEntries(run.tiles.map((tile) => [tile.id, flagReasons(tile)])),
           motion: loadMotionReport(runDir),
         })
       } catch (error) {
