@@ -154,7 +154,7 @@ const err = (message: string) => ({
 
 export function createSpineMcpServer(root: string): Server {
   const server = new Server(
-    { name: 'design-spine', version: '0.6.1' },
+    { name: 'design-spine', version: '0.7.0' },
     { capabilities: { tools: {} } },
   )
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
