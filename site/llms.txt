@@ -1,0 +1,16 @@
+# Design Spine
+
+> Design Spine is a local-first CLI that screenshots every route of your Next.js app in every state, width and theme, flags what broke, and gives you one contact sheet to approve or reject each screen.
+
+Approved screens become baselines for later runs. Everything runs on your machine, with no account, no upload and no per-snapshot bill. It is installed from npm as `design-spine` and run with the `spine` command.
+
+## Docs
+
+- [Design Spine home](https://design-spine.vercel.app/): Overview, demo and quick start
+- [Migrate from Lost Pixel](https://design-spine.vercel.app/lost-pixel.html): Moving an existing Lost Pixel setup to Design Spine
+
+## Optional
+
+- [Usage guide](https://github.com/forbiddenlink/design-spine/blob/main/docs/USAGE.md): Commands and workflow
+- [Checks reference](https://github.com/forbiddenlink/design-spine/blob/main/docs/CHECKS.md): What Design Spine flags
+- [GitHub repository](https://github.com/forbiddenlink/design-spine): Source code and README
