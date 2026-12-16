@@ -44,6 +44,7 @@
     "test:visual:update": "bun scripts/visual-tests.ts --update",
     "site:og": "bun scripts/site-og.ts",
     "lint": "biome check .",
+    "verify": "tsc --noEmit && pnpm lint && pnpm test",
     "format": "biome format --write ."
   },
   "dependencies": {
