@@ -668,6 +668,37 @@ it('critique records why claude failed when it prints the reason to stdout', () 
   expect(critique.tiles.out.error).toBe('claude exited 1: Authentication error: run claude login')
 })
 
+it('critique --only-changed sends only tiles the last diff did not pass', () => {
+  const dir = join(root, '.design-spine/runs/changedonly')
+  mkdirSync(dir, { recursive: true })
+  for (const id of ['same', 'moved', 'fresh']) writeFileSync(join(dir, `${id}.png`), image(0))
+  writeFileSync(
+    join(dir, 'run.json'),
+    JSON.stringify({
+      id: 'changedonly',
+      tiles: ['same', 'moved', 'fresh'].map((id) => ({ id, file: `${id}.png` })),
+    }),
+  )
+  const bin = join(root, 'fake-claude-changed.sh')
+  writeFileSync(bin, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const missing = command(['critique', '--run', dir, '--only-changed', '--claude-bin', bin])
+  expect(missing.status).toBe(2)
+  expect(missing.text).toContain('spine diff --run changedonly')
+  writeFileSync(
+    join(dir, 'diff.json'),
+    JSON.stringify({
+      rows: [
+        { id: 'same', result: 'ok', ratio: '0' },
+        { id: 'moved', result: 'CHANGED', ratio: '0.2' },
+        { id: 'fresh', result: 'new', ratio: '-' },
+      ],
+    }),
+  )
+  command(['critique', '--run', dir, '--only-changed', '--claude-bin', bin])
+  const critique = JSON.parse(readFileSync(join(dir, 'critique.json'), 'utf8'))
+  expect(Object.keys(critique.tiles).sort()).toEqual(['fresh', 'moved'])
+})
+
 describe('baseline integrity', () => {
   const setup = (name: string) => {
     const dir = join(root, `.design-spine/runs/${name}`)

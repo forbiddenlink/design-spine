@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { Command } from 'commander'
 import { collectDesignRules } from '../lib/critique.ts'
 import { runCritique } from '../lib/critique-run.ts'
+import { readChangedRows } from '../lib/diff-run.ts'
 import { isFlagged, loadRun, resolveRunDir } from '../lib/runs.ts'
 import { guard, numberOption, root } from './shared.ts'
 
@@ -11,6 +12,10 @@ export function registerCritique(program: Command): void {
     .description('Vision critique of each tile via the Claude Code CLI')
     .option('--run <id>', 'run id or path', 'latest')
     .option('--only-flagged', 'only tiles with automatic flags')
+    .option(
+      '--only-changed',
+      'only tiles the last `spine diff` of this run did not pass (changed, subtle, new, failed)',
+    )
     .option('--limit <n>', 'max tiles')
     .option('--model <name>', 'Claude model', 'sonnet')
     .option('--claude-bin <path>', 'claude binary', process.env.SPINE_CLAUDE_BIN ?? 'claude')
@@ -25,6 +30,7 @@ export function registerCritique(program: Command): void {
           repo?: string
           run: string
           onlyFlagged?: boolean
+          onlyChanged?: boolean
           limit?: string
           model: string
           claudeBin: string
@@ -35,6 +41,11 @@ export function registerCritique(program: Command): void {
           const dir = resolveRunDir(root, o.run)
           let tiles = loadRun(dir).tiles.filter((t) => !t.error)
           if (o.onlyFlagged) tiles = tiles.filter(isFlagged)
+          // A pixel diff is cheap; vision runs only where pixels moved.
+          if (o.onlyChanged) {
+            const changed = new Set(readChangedRows(dir).rows.map((r) => r.id))
+            tiles = tiles.filter((t) => changed.has(t.id))
+          }
           if (limit !== undefined) tiles = tiles.slice(0, limit)
           if (!tiles.length) return console.log('Nothing to critique.')
           const f = await runCritique({
