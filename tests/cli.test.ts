@@ -433,7 +433,7 @@ describe('first-run ergonomics', () => {
   it('help says which frameworks are scanned and lists commands in workflow order', () => {
     const result = command(['--help'], project({}))
     expect(result.status).toBe(0)
-    expect(result.text).toContain('Next.js app/ routers are scanned automatically')
+    expect(result.text).toContain('file routes are scanned automatically')
     expect(result.text).toContain('plan --sitemap <url>')
     const order = ['init', 'plan', 'doctor', 'capture', 'review', 'approve', 'diff'].map((name) =>
       result.text.indexOf(`\n  ${name} `),
@@ -442,10 +442,49 @@ describe('first-run ergonomics', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(result.text).toContain('Typical run:')
   })
-  it('plan says the pages router is unsupported', () => {
-    const result = command(['plan'], project({ 'pages/index.tsx': page }))
-    expect(result.status).toBe(2)
-    expect(result.text).toContain('pages router is not supported')
+  it('plan reads a Next.js pages router beside an app router', () => {
+    const dir = project({
+      'package.json': JSON.stringify({ dependencies: { next: '16.0.0' } }),
+      'app/page.tsx': page,
+      'pages/legacy.tsx': page,
+      'pages/_app.tsx': page,
+      'pages/api/health.ts': page,
+    })
+    const result = command(['plan'], dir)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('Read Next.js App Router and Next.js Pages Router routes.')
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.routes.map((r: { path: string }) => r.path)).toEqual(['/', '/legacy'])
+    expect(manifest.themes.method).toBe('localStorage')
+  })
+  it('plan reads SvelteKit routes, follows the OS theme and uses the Vite port', () => {
+    const dir = project({
+      'package.json': JSON.stringify({
+        scripts: { dev: 'vite dev' },
+        devDependencies: { '@sveltejs/kit': '3.0.0' },
+      }),
+      'src/routes/+page.svelte': '',
+      'src/routes/blog/[slug=word]/+page.svelte': '',
+    })
+    const result = command(['plan'], dir)
+    expect(result.status).toBe(0)
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.baseUrl).toBe('http://localhost:5173')
+    expect(manifest.themes.method).toBe('media')
+    expect(manifest.routes.map((r: { path: string }) => r.path)).toEqual(['/', '/blog/[slug]'])
+  })
+  it('plan prefers Nuxt 4 app/pages over treating app/ as a Next.js app router', () => {
+    const dir = project({
+      'package.json': JSON.stringify({ dependencies: { nuxt: '4.0.0' } }),
+      'app/app.vue': '',
+      'app/pages/index.vue': '',
+      'app/pages/users/[id].vue': '',
+    })
+    const result = command(['plan'], dir)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('Read Nuxt routes.')
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.routes.map((r: { path: string }) => r.path)).toEqual(['/', '/users/[id]'])
   })
   it('doctor groups unfinished tiles per route and state, with --verbose for every tile', () => {
     const dir = project({
@@ -627,6 +666,37 @@ it('critique records why claude failed when it prints the reason to stdout', () 
   expect(command(['critique', '--run', dir, '--claude-bin', bin]).status).toBe(1)
   const critique = JSON.parse(readFileSync(join(dir, 'critique.json'), 'utf8'))
   expect(critique.tiles.out.error).toBe('claude exited 1: Authentication error: run claude login')
+})
+
+it('critique --only-changed sends only tiles the last diff did not pass', () => {
+  const dir = join(root, '.design-spine/runs/changedonly')
+  mkdirSync(dir, { recursive: true })
+  for (const id of ['same', 'moved', 'fresh']) writeFileSync(join(dir, `${id}.png`), image(0))
+  writeFileSync(
+    join(dir, 'run.json'),
+    JSON.stringify({
+      id: 'changedonly',
+      tiles: ['same', 'moved', 'fresh'].map((id) => ({ id, file: `${id}.png` })),
+    }),
+  )
+  const bin = join(root, 'fake-claude-changed.sh')
+  writeFileSync(bin, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const missing = command(['critique', '--run', dir, '--only-changed', '--claude-bin', bin])
+  expect(missing.status).toBe(2)
+  expect(missing.text).toContain('spine diff --run changedonly')
+  writeFileSync(
+    join(dir, 'diff.json'),
+    JSON.stringify({
+      rows: [
+        { id: 'same', result: 'ok', ratio: '0' },
+        { id: 'moved', result: 'CHANGED', ratio: '0.2' },
+        { id: 'fresh', result: 'new', ratio: '-' },
+      ],
+    }),
+  )
+  command(['critique', '--run', dir, '--only-changed', '--claude-bin', bin])
+  const critique = JSON.parse(readFileSync(join(dir, 'critique.json'), 'utf8'))
+  expect(Object.keys(critique.tiles).sort()).toEqual(['fresh', 'moved'])
 })
 
 describe('baseline integrity', () => {

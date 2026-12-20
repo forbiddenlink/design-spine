@@ -12,7 +12,7 @@ This guide fits you if all of these are true:
 
 - You use Lost Pixel's **page shots** (`pageShots`) to screenshot URLs of a running web app.
 - You want a local review step and a CI gate, and you are fine reviewing screens in a browser on your own machine.
-- Your app is a Next.js app, or at least a site that serves plain URLs. Design Spine's route planning is built for Next.js, but the manifest works with any URL.
+- Your app is a Next.js app, or at least a site that serves plain URLs. `spine plan` reads Next.js, SvelteKit, Astro and Nuxt file routes, and the manifest works with any URL.
 
 It does not fit you if your coverage comes from Storybook, Ladle, Histoire or custom shots. Design Spine does not import those, and it has no story-level capture. See [Honest differences](#honest-differences).
 

@@ -1,24 +1,28 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Command } from 'commander'
+import { detectFileRouter, ROUTER_LABEL, scanFileRoutes } from '../lib/file-routes.ts'
+import { devServerPort } from '../lib/init.ts'
 import { validateManifest } from '../lib/manifest.ts'
 import {
   draftManifest,
   findAppDir,
-  hasPagesRouter,
   isManifestSafeRoute,
+  type ScannedRoutes,
   scanRoutes,
   slugCollisions,
 } from '../lib/routes.ts'
 import { writeJson } from '../lib/runs.ts'
 import { readSitemap } from '../lib/sitemap.ts'
-import { guard, root } from './shared.ts'
+import { guard, packageScripts, root } from './shared.ts'
 
 export function registerPlan(program: Command): void {
   program
     .command('plan')
-    .description('Scan a Next.js app/ dir, or read a sitemap, and write a draft design-spine.json')
-    .option('--app <dir>', 'app directory (default: app or src/app)')
+    .description(
+      'Scan file routes (Next.js app/ or pages/, SvelteKit, Astro, Nuxt), or read a sitemap, and write a draft design-spine.json',
+    )
+    .option('--app <dir>', 'Next.js app router directory (default: app or src/app)')
     .option('--sitemap <url>', 'read routes from a sitemap.xml URL instead of app/ (any framework)')
     .option('--limit <n>', 'with --sitemap: keep at most this many routes', '200')
     .option('--out <file>', 'manifest path', 'design-spine.json')
@@ -89,18 +93,40 @@ export async function planAction(raw: PlanOptions): Promise<void> {
       )
       return
     }
-    const o = { ...raw, base: raw.base ?? 'http://localhost:3000' }
-    const appDir = findAppDir(root, o.app ? resolve(root, o.app) : undefined)
-    if (!appDir) {
-      if (!o.app && hasPagesRouter(root))
-        throw new Error(
-          'Found a pages/ router. The pages router is not supported yet; Design Spine reads the app/ router.',
-        )
+    const explicitApp = raw.app ? resolve(root, raw.app) : undefined
+    const appDir = findAppDir(root, explicitApp)
+    if (explicitApp && !appDir) throw new Error(`--app: ${raw.app} is not a directory.`)
+    // Nuxt 4 keeps its pages in app/pages/, so a detected framework wins over a bare app/ folder.
+    const detected = explicitApp ? null : detectFileRouter(root)
+    const useApp = appDir && (!detected || detected.router === 'next-pages')
+    if (!useApp && !detected)
       throw new Error(
-        'No app/ or src/app/ directory found, so there are no Next.js routes to scan. For any other framework, pass --sitemap <url> to read routes from a sitemap, or write design-spine.json by hand with baseUrl and routes (spine init writes a one-route starter). For an app router in another folder, pass --app <dir>.',
+        'No file routes found: plan reads the Next.js app/ and pages/ routers, SvelteKit src/routes, Astro src/pages and Nuxt pages/. For any other framework, pass --sitemap <url> to read routes from a sitemap, or write design-spine.json by hand with baseUrl and routes (spine init writes a one-route starter). For an app router in another folder, pass --app <dir>.',
       )
+    const sources: string[] = []
+    let all: ScannedRoutes = { static: [], dynamic: [], special: {}, notFound: false }
+    const merge = (next: ScannedRoutes): void => {
+      all = {
+        static: [...new Set([...all.static, ...next.static])].sort(),
+        dynamic: [...new Set([...all.dynamic, ...next.dynamic])].sort(),
+        special: { ...next.special, ...all.special },
+        notFound: all.notFound || next.notFound,
+      }
     }
-    const all = scanRoutes(appDir)
+    if (useApp && appDir) {
+      merge(scanRoutes(appDir))
+      sources.push('Next.js App Router')
+    }
+    // A Next.js app can serve app/ and pages/ routes side by side.
+    if (detected) {
+      merge(scanFileRoutes(detected))
+      sources.push(ROUTER_LABEL[detected.router])
+    }
+    const isNext = useApp || detected?.router === 'next-pages'
+    const o = {
+      ...raw,
+      base: raw.base ?? `http://localhost:${devServerPort(packageScripts())}`,
+    }
     const unsafe = [...all.static, ...all.dynamic].filter((r) => !isManifestSafeRoute(r))
     const scanned = {
       ...all,
@@ -109,7 +135,11 @@ export async function planAction(raw: PlanOptions): Promise<void> {
     }
     const out = resolve(root, o.out)
     if (existsSync(out) && !o.force) throw new Error(`${o.out} exists. Pass --force to overwrite.`)
-    writeJson(out, draftManifest(scanned, o.base, o.allStates))
+    const manifest = draftManifest(scanned, o.base, o.allStates)
+    // The localStorage "theme" key is the next-themes default; elsewhere follow the OS setting.
+    if (!isNext) manifest.themes = { light: 'light', dark: 'dark', method: 'media' }
+    writeJson(out, manifest)
+    console.log(`Read ${sources.join(' and ')} routes.`)
     console.log(`Static routes (${scanned.static.length}):`)
     for (const r of scanned.static) console.log(`  ${r}`)
     console.log(`Dynamic routes (${scanned.dynamic.length}), need params:`)

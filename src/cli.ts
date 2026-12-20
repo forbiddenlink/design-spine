@@ -58,8 +58,9 @@ Typical run:
   spine approve         save the approved screenshots as baselines
   spine diff            later: compare a new capture to the baselines (exit 1 on drift)
 
-Routes: Next.js app/ routers are scanned automatically. For other frameworks, init
-writes a one-route starter; add routes by hand or read them with plan --sitemap <url>.`,
+Routes: file routes are scanned automatically for Next.js (app/ and pages/),
+SvelteKit, Astro and Nuxt. For other frameworks, init writes a one-route starter;
+add routes by hand or read them with plan --sitemap <url>.`,
 )
 
 await program.parseAsync(process.argv)

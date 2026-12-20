@@ -11,7 +11,7 @@ import {
 } from './diff.ts'
 import { evaluateGate } from './gate.ts'
 import { sha256 } from './hash.ts'
-import { baselinesDir, loadBaselineManifest, loadReview, loadRun } from './runs.ts'
+import { baselinesDir, loadBaselineManifest, loadReview, loadRun, runIdOf } from './runs.ts'
 import type { BaselineEntry, Box } from './types.ts'
 
 export interface DiffRow {
@@ -22,6 +22,20 @@ export interface DiffRow {
   diffImage?: string
   /** Bounding box of the changed pixels; only for CHANGED and subtle tiles. */
   box?: Box
+}
+
+/** Rows of the diff.json that `spine diff` wrote for a run, minus unchanged tiles. Never runs a diff. */
+export function readChangedRows(dir: string): { policy: string; rows: DiffRow[] } {
+  const file = join(dir, 'diff.json')
+  if (!existsSync(file))
+    throw new Error(
+      `No diff.json for run ${loadRun(dir).id}. Run \`spine diff --run ${runIdOf(dir)}\` first.`,
+    )
+  const diff = JSON.parse(readFileSync(file, 'utf8')) as { policy?: string; rows?: DiffRow[] }
+  return {
+    policy: diff.policy ?? 'pixels',
+    rows: (diff.rows ?? []).filter((r) => r.result !== 'ok'),
+  }
 }
 
 export interface DiffRunOptions {

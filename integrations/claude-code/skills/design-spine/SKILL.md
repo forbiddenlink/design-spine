@@ -19,8 +19,13 @@ Run this after a UI change, before saying the change is done.
    ```
 4. Open every flagged PNG in `.design-spine/latest/` and look at it. A finding is a hypothesis; confirm it by eye before fixing anything.
 5. Fix what is real, recapture the same routes, and repeat until the flagged list holds only findings you can explain.
-6. Optional second opinion: `spine critique --only-flagged --limit 8`.
-7. Tell the user to run `spine review` and approve or reject the tiles. Do not run `spine approve`, edit `review.json`, or raise a diff threshold to make a gate pass. Approval is the human's record.
+6. If the repo has baselines, compare against them. The pixel diff is cheap, so run it before any vision pass:
+   ```bash
+   spine diff --json --allow-new
+   ```
+   Each failing row has a `box` with the changed area and a `diffImage`. Open the diff image for every `CHANGED` or `subtle` row and decide whether the change was intended. The MCP tool `spine_changed_tiles` returns the same rows.
+7. Optional second opinion, only on what moved or was flagged: `spine critique --only-changed --limit 8` after a diff, or `spine critique --only-flagged --limit 8` without baselines.
+8. Tell the user to run `spine review` and approve or reject the tiles. Do not run `spine approve`, edit `review.json`, or raise a diff threshold to make a gate pass. Approval is the human's record.
 
 ## Gotchas
 

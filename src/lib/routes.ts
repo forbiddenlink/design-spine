@@ -36,11 +36,6 @@ const isRealDir = (path: string): boolean => {
 }
 const isFile = (path: string): boolean => !!safeStat(path)?.isFile()
 
-/** True when there is no app router but a pages/ router that Design Spine cannot read yet. */
-export function hasPagesRouter(root: string): boolean {
-  return !findAppDir(root) && ['pages', 'src/pages'].some((c) => isDir(join(root, c)))
-}
-
 export function findAppDir(root: string, explicit?: string): string | null {
   if (explicit) return isDir(explicit) ? explicit : null
   for (const c of ['app', 'src/app']) {

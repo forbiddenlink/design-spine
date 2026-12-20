@@ -1,32 +1,23 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { Command } from 'commander'
+import { detectFileRouter } from '../lib/file-routes.ts'
 import { detectStartCommand, devServerPort } from '../lib/init.ts'
-import { findAppDir, hasPagesRouter } from '../lib/routes.ts'
+import { findAppDir } from '../lib/routes.ts'
 import { writeJson } from '../lib/runs.ts'
 import { captureAction } from './capture.ts'
 import { doctorAction } from './doctor.ts'
 import { planAction } from './plan.ts'
-import { guard, root } from './shared.ts'
+import { guard, packageScripts, root } from './shared.ts'
 
 const MANIFEST = 'design-spine.json'
-
-function packageScripts(): Record<string, unknown> | undefined {
-  const file = join(root, 'package.json')
-  if (!existsSync(file)) return undefined
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'))?.scripts
-  } catch {
-    return undefined
-  }
-}
 
 function startFromPackageJson(): string | undefined {
   const scripts = packageScripts()
   return scripts ? detectStartCommand(scripts, readdirSync(root)) : undefined
 }
 
-/** Without a Next.js app/ router there is nothing to scan, so start from the home page alone. */
+/** Without file routes there is nothing to scan, so start from the home page alone. */
 function writeStarterManifest(base: string | undefined): string {
   const baseUrl = base ?? `http://localhost:${devServerPort(packageScripts())}`
   writeJson(resolve(root, MANIFEST), {
@@ -35,11 +26,8 @@ function writeStarterManifest(base: string | undefined): string {
     themes: { light: 'light', dark: 'dark', method: 'media' },
     routes: [{ path: '/', states: [{ name: 'ideal' }] }],
   })
-  const why = hasPagesRouter(root)
-    ? 'Found a pages/ router, which plan cannot scan yet'
-    : 'No Next.js app/ directory to scan'
   console.log(
-    `${why}, so ${MANIFEST} starts with the home page only, at ${baseUrl}.\nAdd more routes to it by hand, or rerun with \`spine plan --sitemap <url> --force\` if the app serves a sitemap.`,
+    `No file routes to scan, so ${MANIFEST} starts with the home page only, at ${baseUrl}.\nAdd more routes to it by hand, or rerun with \`spine plan --sitemap <url> --force\` if the app serves a sitemap.`,
   )
   return baseUrl
 }
@@ -60,7 +48,7 @@ export function registerInit(program: Command): void {
         if (existsSync(resolve(root, MANIFEST))) {
           console.log(`${MANIFEST} exists, kept as is. Skipping plan.`)
           steps.push(`plan: ${MANIFEST} exists, kept as is`)
-        } else if (!findAppDir(root)) {
+        } else if (!findAppDir(root) && !detectFileRouter(root)) {
           const baseUrl = writeStarterManifest(o.base)
           steps.push(`plan: wrote a one-route ${MANIFEST} for ${baseUrl}`)
         } else {
