@@ -1,4 +1,5 @@
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 export const root = resolve(process.env.SPINE_CWD ?? process.cwd())
 export const fail = (msg: string): never => {
@@ -38,3 +39,14 @@ export const guard =
       fail((e as Error).message)
     }
   }
+
+/** The `scripts` of the project's package.json, or undefined when it is missing or unreadable. */
+export function packageScripts(): Record<string, unknown> | undefined {
+  const file = join(root, 'package.json')
+  if (!existsSync(file)) return undefined
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))?.scripts
+  } catch {
+    return undefined
+  }
+}

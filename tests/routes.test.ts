@@ -7,7 +7,6 @@ import {
   draftManifest,
   fillParams,
   findAppDir,
-  hasPagesRouter,
   NOT_FOUND_PATH,
   scanRoutes,
   slugCollisions,
@@ -128,14 +127,6 @@ describe('route scan edge cases', () => {
   it('reports routes whose tile filenames collide', () => {
     expect(slugCollisions(['/a-b', '/a/b', '/c'])).toEqual([['/a-b', '/a/b']])
     expect(slugCollisions(['/a', '/b'])).toEqual([])
-  })
-  it('detects an unsupported pages router only when there is no app dir', () => {
-    const pages = mkdtempSync(join(tmpdir(), 'spine-routes-pages-'))
-    mkdirSync(join(pages, 'pages'))
-    expect(hasPagesRouter(pages)).toBe(true)
-    mkdirSync(join(pages, 'app'))
-    expect(hasPagesRouter(pages)).toBe(false)
-    rmSync(pages, { recursive: true, force: true })
   })
 })
 
