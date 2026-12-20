@@ -1,9 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import type { DiffRow } from './lib/diff-run.ts'
+import { readChangedRows } from './lib/diff-run.ts'
 import { anchorOf, buildHandoff } from './lib/handoff.ts'
 import { loadReview, loadRun, resolveRunDir, runIdOf, summarizeRun } from './lib/runs.ts'
 import type { ReviewFile, RunRecord } from './lib/types.ts'
@@ -84,23 +83,16 @@ const REASONS: Record<string, string> = {
 export function spineChangedTiles(root: string, runId?: string) {
   const dir = resolveRunDir(root, runId)
   const run = loadRun(dir)
-  const file = join(dir, 'diff.json')
-  if (!existsSync(file))
-    throw new Error(
-      `No diff.json for run ${run.id}. Run \`spine diff --run ${runIdOf(dir)}\` first.`,
-    )
-  const diff = JSON.parse(readFileSync(file, 'utf8')) as { policy?: string; rows?: DiffRow[] }
-  const tiles = (diff.rows ?? [])
-    .filter((r) => r.result !== 'ok')
-    .map((r) => ({
-      id: r.id,
-      result: r.result,
-      ratio: r.ratio,
-      box: r.box ?? null,
-      diffImage: r.diffImage ?? null,
-      reason: REASONS[r.result] ?? r.result,
-    }))
-  return { runId: run.id, policy: diff.policy ?? 'pixels', tiles }
+  const { policy, rows } = readChangedRows(dir)
+  const tiles = rows.map((r) => ({
+    id: r.id,
+    result: r.result,
+    ratio: r.ratio,
+    box: r.box ?? null,
+    diffImage: r.diffImage ?? null,
+    reason: REASONS[r.result] ?? r.result,
+  }))
+  return { runId: run.id, policy, tiles }
 }
 
 const TOOLS = [
