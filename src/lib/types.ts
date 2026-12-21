@@ -68,6 +68,16 @@ export interface Manifest {
   capture?: CapturePolicy
 }
 
+export interface Flake {
+  attempts: number
+  /** Pixels that differ between the last two attempts. */
+  changedPixels: number
+  /** Bounding box of those pixels, in image coordinates. */
+  region?: Box
+  sizeChanged: boolean
+  hint: string
+}
+
 export interface Box {
   x: number
   y: number
@@ -113,6 +123,8 @@ export interface Tile {
   /** sha256 of the accessibility-tree snapshot written beside the screenshot. */
   ariaHash?: string
   stability?: 'stable' | 'unstable'
+  /** Why an unstable screenshot kept changing, from its last two attempts. */
+  flake?: Flake
   masks?: { selector: string; reason: string; boxes: Box[] }[]
   accessibility?: {
     engine: string

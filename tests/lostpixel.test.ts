@@ -52,7 +52,18 @@ it('merges pages from a pagesJsonUrl export and keeps state names unique', () =>
   expect(notes.join('\n')).toContain('Skipped page entry 2')
 })
 
+it('points a config with both page and storybook shots at plan --storybook', () => {
+  const { notes } = convertLostPixel({
+    pageShots: { pages: [{ path: '/', name: 'home' }] },
+    storybookShots: { storybookUrl: 'http://localhost:6006' },
+  })
+  expect(notes.join('\n')).toContain('spine plan --storybook http://localhost:6006')
+})
+
 it('refuses configs without page shots', () => {
   expect(() => convertLostPixel({})).toThrow('No pageShots')
+  expect(() =>
+    convertLostPixel({ storybookShots: { storybookUrl: 'http://localhost:6006' } }),
+  ).toThrow('spine plan --storybook http://localhost:6006')
   expect(() => convertLostPixel({ pageShots: { pages: [] } })).toThrow('no pages')
 })

@@ -80,6 +80,14 @@ beforeAll(async () => {
       imageHash: hash(wide),
       overflowX: true,
       overflowOffenders: [{ selector: 'div.banner', box: { x: 0, y: 40, w: 600, h: 40 } }],
+      stability: 'unstable',
+      flake: {
+        attempts: 3,
+        changedPixels: 120,
+        region: { x: 10, y: 150, w: 60, h: 20 },
+        sizeChanged: false,
+        hint: 'Something animated.',
+      },
     },
   ]
   writeFileSync(
@@ -203,6 +211,11 @@ it('lists findings in the inspector and outlines the overflowing element', async
   expect(await page.locator('#diagnostic-overlay rect.overflow').count()).toBe(1)
   expect(await page.locator('#viewer-region option').allTextContents()).toContain(
     'Wider than the viewport: div.banner',
+  )
+  // The flake explainer outlines what kept moving between stability attempts.
+  expect(await page.locator('#diagnostic-overlay rect.flake').count()).toBe(1)
+  expect(await page.locator('#viewer-region option').allTextContents()).toContain(
+    'Kept changing between 3 attempts',
   )
   // Close is no longer the primary action; Approve is.
   expect(await page.locator('#viewer-close').getAttribute('class')).toBe('button')

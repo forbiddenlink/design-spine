@@ -23,7 +23,7 @@ Source: `src/lib/capture.ts`, `src/lib/blank.ts` and `flags()` in `src/ui/review
 | Redirect | The route ended on a different URL | Typical cause: an auth route bouncing to login because `storageState` is missing. |
 | Capture failed | A readiness selector, step or screenshot timed out | The error is stored with the stage that failed. `spine capture` exits 1 and the run stays reviewable. |
 | Accessibility findings | axe reported violations | Optional. Set `capture.accessibility` in the manifest. Runs the WCAG 2.0 and 2.1 A and AA rule tags with a 15 second limit. A scan that fails or times out is flagged as unavailable. |
-| Unstable capture | Repeat screenshots never matched | Optional. Set `capture.stabilityAttempts`. Consecutive screenshots are compared 150 ms apart until two are identical. |
+| Unstable capture | Repeat screenshots never matched | Optional. Set `capture.stabilityAttempts`. Consecutive screenshots are compared 150 ms apart until two are identical. When they never match, the warning names the region that kept changing and a likely cause (animation, fonts still loading, a page that grew, or live content to mask), and the review inspector outlines that region. A diff against a baseline from a different OS, browser or capture policy gets a note to capture both with `--docker`. |
 
 ## Warnings
 

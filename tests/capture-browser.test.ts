@@ -324,6 +324,14 @@ it('captures explicit interactive states and records readiness failures without 
       .filter((tile) => tile.state === 'moving')
       .every((tile) => tile.stability === 'unstable'),
   ).toBe(true)
+  // The explainer points at the counter in the h1, not the whole page.
+  for (const tile of result.run.tiles.filter((t) => t.state === 'moving')) {
+    expect(tile.flake).toMatchObject({ attempts: 3, sizeChanged: false })
+    expect(tile.flake?.changedPixels).toBeGreaterThan(0)
+    expect(tile.flake?.region?.h).toBeLessThan(100)
+    expect(tile.flake?.hint).toMatch(/^Something kept changing at \d+,\d+/)
+    expect(tile.warnings?.some((w) => w.includes(tile.flake?.hint ?? '-'))).toBe(true)
+  }
   expect(ideal.recipeHash).toMatch(/^[a-f0-9]{64}$/)
   expect(result.run.provenance?.manifestHash).toMatch(/^[a-f0-9]{64}$/)
 }, 60000)

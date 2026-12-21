@@ -6,6 +6,7 @@ import { type Browser, type BrowserContext, chromium, type Request } from 'playw
 import { PNG } from 'pngjs'
 import { ariaFileFor } from './aria.ts'
 import { findBlankBoxes, findBlankPage } from './blank.ts'
+import { explainFlake } from './flake.ts'
 import { sha256 } from './hash.ts'
 import { fingerprint, validateManifest } from './manifest.ts'
 import { routeSlug, tileFilename, tileId } from './names.ts'
@@ -736,7 +737,7 @@ async function captureTile(
       tile.warnings = [...(tile.warnings ?? []), 'network never went idle; captured after load']
     })
     const finalPath = new URL(page.url()).pathname
-    if (finalPath.replace(/\/$/, '') !== (job.path.split('?')[0] ?? '').replace(/\/$/, '')) {
+    if (finalPath.replace(/\/$/, '') !== new URL(url).pathname.replace(/\/$/, '')) {
       tile.redirectedTo = finalPath
     }
     stage = 'state recipe'
@@ -781,6 +782,7 @@ async function captureTile(
     let buf = await screenshot()
     if (manifest.capture?.stabilityAttempts) {
       tile.stability = 'unstable'
+      let previous = buf
       for (let attempt = 1; attempt < manifest.capture.stabilityAttempts; attempt++) {
         await page.waitForTimeout(150)
         const next = await screenshot()
@@ -789,13 +791,21 @@ async function captureTile(
           buf = next
           break
         }
+        previous = buf
         buf = next
       }
-      if (tile.stability === 'unstable')
+      if (tile.stability === 'unstable') {
+        tile.flake = explainFlake(previous, buf, manifest.capture.stabilityAttempts, {
+          animations: manifest.capture.animations,
+          fontsUnsettled: tile.warnings?.some((w) =>
+            w.startsWith('fonts or images did not settle'),
+          ),
+        })
         tile.warnings = [
           ...(tile.warnings ?? []),
-          'Screenshot did not stabilize within the configured attempt budget',
+          `Screenshot did not stabilize within the configured attempt budget. ${tile.flake.hint}`,
         ]
+      }
     }
     writeFileSync(join(outDir, file), buf)
     tile.imageHash = sha256(buf)
