@@ -39,6 +39,10 @@ inputs:
     description: Capture inside the same pinned Linux image that `spine capture --docker` uses locally, so baselines approved on a laptop match CI pixel for pixel. Set "false" to capture with the runner's own Chromium and fonts.
     required: false
     default: "true"
+  browser:
+    description: Comma-separated engines to capture, from `chromium`, `firefox` and `webkit`. Overrides `browsers` in the manifest and is passed to `spine capture --browser`. With `docker` set to "false" these are also installed on the runner; with docker the image already holds all three. Empty uses the manifest, which captures Chromium by default.
+    required: false
+    default: ""
   commit-status:
     description: Post a `design-spine` commit status (`design-spine/<name-suffix>` when name-suffix is set) so branch protection can require it - failure on drift, pending when screens need review, success when all match. The calling workflow must grant `statuses` write permission. A failed post only warns.
     required: false
@@ -67,18 +71,22 @@ runs:
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version: 1.3.13
-    - name: Install Design Spine and Chromium
+    - name: Install Design Spine and browsers
       shell: bash
       env:
         SPINE_VERSION: ${{ inputs.version }}
         SPINE_DOCKER: ${{ inputs.docker }}
+        SPINE_BROWSER: ${{ inputs.browser }}
       run: |
         # No lockfile applies to a global install, so skip lifecycle scripts: a compromised
         # transitive dependency would otherwise run with the job's token in scope.
         npm install -g --ignore-scripts "design-spine@$SPINE_VERSION"
-        # The docker image ships its own Chromium; only a native capture needs one here.
+        # The docker image ships every engine; only a native capture needs them installed here.
+        # With no browser input the manifest decides, so a manifest that names more than Chromium
+        # needs the input set for a native capture.
         if [ "$SPINE_DOCKER" != "true" ]; then
-          "$(npm root -g)/design-spine/node_modules/.bin/playwright" install --with-deps chromium
+          BROWSERS="${SPINE_BROWSER:-chromium}"
+          "$(npm root -g)/design-spine/node_modules/.bin/playwright" install --with-deps ${BROWSERS//,/ }
         fi
     - name: Capture
       id: capture
@@ -87,7 +95,8 @@ runs:
       env:
         SPINE_BASE: ${{ inputs.base-url }}
         SPINE_DOCKER: ${{ inputs.docker }}
-      run: spine capture $([ "$SPINE_DOCKER" = "true" ] && echo --docker) ${SPINE_BASE:+--base "$SPINE_BASE"}
+        SPINE_BROWSER: ${{ inputs.browser }}
+      run: spine capture $([ "$SPINE_DOCKER" = "true" ] && echo --docker) ${SPINE_BASE:+--base "$SPINE_BASE"} ${SPINE_BROWSER:+--browser "$SPINE_BROWSER"}
     - name: Compare with approved baselines
       id: diff
       if: inputs.capture-only != 'true'

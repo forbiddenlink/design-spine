@@ -1,3 +1,4 @@
+import type { BrowserName } from './names.ts'
 import { baselineFindings } from './runs.ts'
 import type { BaselineEntry, Provenance, ReviewFile, RunRecord, Tile } from './types.ts'
 
@@ -6,6 +7,9 @@ export function compatibleProvenance(a?: Provenance, b?: Provenance): boolean {
     !!a &&
     !!b &&
     a.browser === b.browser &&
+    Object.entries(a.engines ?? {}).every(
+      ([name, v]) => !b.engines?.[name as BrowserName] || b.engines[name as BrowserName] === v,
+    ) &&
     a.platform === b.platform &&
     JSON.stringify(Object.entries(a.policy).sort()) ===
       JSON.stringify(Object.entries(b.policy).sort())

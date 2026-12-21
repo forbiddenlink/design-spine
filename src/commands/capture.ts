@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import type { Command } from 'commander'
 import { readManifestJson, runCapture } from '../lib/capture.ts'
 import { captureInDocker, manifestInRoot } from '../lib/docker.ts'
-import { validateManifest } from '../lib/manifest.ts'
+import { parseBrowsers, validateManifest } from '../lib/manifest.ts'
 import { flagReasons, isFlagged } from '../lib/runs.ts'
 import { parseShard } from '../lib/shard.ts'
 import { startApp } from '../lib/start.ts'
@@ -21,7 +21,7 @@ function defaultConcurrency(): number {
 export function registerCapture(program: Command): void {
   program
     .command('capture')
-    .description('Capture every route x state x viewport x theme')
+    .description('Capture every route x state x viewport x theme x browser')
     .option('--base <url>', 'base URL of the running app (default: baseUrl in the manifest)')
     .option('--manifest <file>', 'manifest path', 'design-spine.json')
     .option('--routes <list>', 'comma-separated route paths to limit to')
@@ -29,6 +29,10 @@ export function registerCapture(program: Command): void {
     .option(
       '--shard <i/n>',
       'capture only slice i of n (1-based) so CI matrix jobs split the work; combine with `spine merge`',
+    )
+    .option(
+      '--browser <list>',
+      'comma-separated engines to capture: chromium, firefox, webkit (default: browsers in the manifest, else chromium)',
     )
     .option('--concurrency <n>', 'parallel tiles (default: CPU cores, 4 to 8)')
     .option(
@@ -48,6 +52,7 @@ export interface CaptureOptions {
   manifest: string
   routes?: string
   shard?: string
+  browser?: string
   concurrency?: string
   docker?: boolean
   start?: string
@@ -63,6 +68,13 @@ export async function captureAction(o: CaptureOptions): Promise<void> {
       32,
     )
     const shard = o.shard === undefined ? undefined : parseShard(o.shard)
+    const browsers =
+      o.browser === undefined
+        ? undefined
+        : parseBrowsers(
+            o.browser.split(',').map((s) => s.trim()),
+            '--browser',
+          )
     const startTimeout = numberOption(o.startTimeout, 'start-timeout', 1, 3600)
     const mpath = resolve(root, o.manifest)
     if (!existsSync(mpath)) throw new Error(`Manifest ${o.manifest} not found. Run \`spine plan\`.`)
@@ -79,6 +91,7 @@ export async function captureAction(o: CaptureOptions): Promise<void> {
         hostBase: baseUrl,
         routes: o.routes,
         shard: o.shard,
+        browser: o.browser,
         concurrency: String(concurrency),
         log: console.log,
       })
@@ -92,6 +105,7 @@ export async function captureAction(o: CaptureOptions): Promise<void> {
       recordedBaseUrl: process.env.SPINE_RECORDED_BASE_URL || undefined,
       routes: o.routes?.split(',').map((s) => s.trim()),
       shard,
+      browsers,
       concurrency,
       log: console.log,
     })

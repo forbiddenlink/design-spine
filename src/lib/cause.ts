@@ -6,6 +6,7 @@ export interface CauseInput {
   id: string
   viewport: number
   theme: string
+  browser?: string
   width: number
   height: number
   /** Changed pixels over total pixels. */
@@ -54,7 +55,7 @@ export function changeSignature(input: CauseInput): string | null {
   const band1 = Math.round(y1 / BAND) * BAND
   const bucket =
     input.ratio < 0.005 ? 'xs' : input.ratio < 0.02 ? 's' : input.ratio < 0.1 ? 'm' : 'l'
-  return `${input.viewport}|${input.theme}|x${col0}-${col1}|y${band0}-${band1}|${bucket}${input.shape ? `|s${input.shape}` : ''}`
+  return `${input.viewport}|${input.theme}${input.browser && input.browser !== 'chromium' ? `|${input.browser}` : ''}|x${col0}-${col1}|y${band0}-${band1}|${bucket}${input.shape ? `|s${input.shape}` : ''}`
 }
 
 /** Group tiles with equal signatures. Groups of one are dropped; biggest groups come first. */

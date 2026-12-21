@@ -17,17 +17,18 @@ export function parseShard(value: string): ShardInfo {
 }
 
 /**
- * Shard of each job, 1-based. A route x state x viewport group (both themes) goes to one shard so
- * the light/dark identity check still sees both twins. Groups are dealt round-robin in planned
- * order, so the split is deterministic and no shard holds more than one group beyond another.
+ * Shard of each job, 1-based. A route x state x viewport x browser group (both themes) goes to one
+ * shard so the light/dark identity check still sees both twins. Each browser is its own group, so
+ * a matrix can spread engines across jobs. Groups are dealt round-robin in planned order, so the
+ * split is deterministic and no shard holds more than one group beyond another.
  */
 export function assignShards(
-  jobs: readonly { route: string; state: { name: string }; viewport: number }[],
+  jobs: readonly { route: string; state: { name: string }; viewport: number; browser?: string }[],
   total: number,
 ): number[] {
   const groups = new Map<string, number>()
   return jobs.map((job) => {
-    const key = JSON.stringify([job.route, job.state.name, job.viewport])
+    const key = JSON.stringify([job.route, job.state.name, job.viewport, job.browser])
     if (!groups.has(key)) groups.set(key, groups.size)
     return ((groups.get(key) as number) % total) + 1
   })

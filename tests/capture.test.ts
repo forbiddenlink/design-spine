@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assertReachable,
   classifyFailedRequest,
+  explainLaunchError,
   isAbortedPrefetch,
   markUnappliedDarkTheme,
   planJobs,
@@ -30,6 +31,41 @@ it('preserves HTTP/2 failure codes without recording arbitrary error details', (
 })
 
 describe('capture planning', () => {
+  it('plans chromium only by default, with the same ids as before browsers existed', () => {
+    const { jobs, coverage } = planJobs(manifest)
+    expect(jobs.every((j) => j.browser === 'chromium')).toBe(true)
+    expect(jobs.map((j) => tileId(j.route, j.state.name, j.viewport, j.theme))).toEqual(
+      coverage.filter((c) => c.outcome === 'planned').map((c) => c.id),
+    )
+    expect(coverage.every((c) => !c.id.endsWith('__chromium'))).toBe(true)
+  })
+  it('plans a tile per browser, keeping chromium ids and adding a suffix to the rest', () => {
+    const base = planJobs(manifest).coverage
+    const { jobs, coverage } = planJobs({ ...manifest, browsers: ['chromium', 'firefox'] })
+    expect(coverage).toHaveLength(base.length * 2)
+    const ids = new Set(coverage.map((c) => c.id))
+    for (const c of base) {
+      expect(ids.has(c.id)).toBe(true)
+      expect(ids.has(`${c.id}__firefox`)).toBe(true)
+    }
+    expect(new Set(jobs.map((j) => j.browser))).toEqual(new Set(['chromium', 'firefox']))
+  })
+  it('lets an explicit browser list override the manifest', () => {
+    const { jobs } = planJobs({ ...manifest, browsers: ['webkit'] }, undefined, ['chromium'])
+    expect(jobs.every((j) => j.browser === 'chromium')).toBe(true)
+  })
+  it('explains a missing engine binary with the install command, not a stack', () => {
+    const raw = new Error(
+      "browserType.launch: Executable doesn't exist at /x/firefox-1/firefox\n╔═══╗\n║ Looks like Playwright was just installed ║",
+    )
+    const err = explainLaunchError('firefox', raw)
+    expect(err.message).toContain('npx playwright install firefox')
+    expect(err.message).not.toContain('╔')
+    expect(explainLaunchError('webkit', raw).message).toContain('npx playwright install webkit')
+    expect(explainLaunchError('webkit', new Error('boom\nstack')).message).toBe(
+      'Could not launch webkit: boom',
+    )
+  })
   it('keeps the documented state/viewport/theme matrix and skips todo states', () => {
     const { jobs, coverage } = planJobs(manifest)
     expect(jobs).toHaveLength(4)

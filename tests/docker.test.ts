@@ -131,6 +131,16 @@ describe('run argv', () => {
       '--shard',
       '2/3',
     ])
+    expect(inner).not.toContain('--browser')
+    const browsers = innerCaptureArgs({
+      manifest: 'm.json',
+      base: 'b',
+      browser: 'chromium,firefox',
+      concurrency: '1',
+    })
+    expect(
+      browsers.slice(browsers.indexOf('--browser'), browsers.indexOf('--browser') + 2),
+    ).toEqual(['--browser', 'chromium,firefox'])
   })
   it('runs amd64 with the host mapping, env passthrough and the cli path', () => {
     const argv = dockerRunArgv({

@@ -64,6 +64,7 @@ export function buildHandoff(o: BuildHandoffOptions): HandoffBrief {
       state: tile.state,
       viewport: tile.viewport,
       theme: tile.theme,
+      ...(tile.browser ? { browser: tile.browser } : {}),
       decision: rejected ? 'reject' : 'pending',
       screenshot: join(o.dir, tile.file),
       note: entry?.note ?? '',
@@ -93,7 +94,7 @@ export function renderHandoffMarkdown(brief: HandoffBrief): string {
   tiles.forEach((t, i) => {
     lines.push(
       '',
-      `## ${i + 1}. ${t.route} (${t.state}, ${t.viewport}px, ${t.theme})`,
+      `## ${i + 1}. ${t.route} (${t.state}, ${t.viewport}px, ${t.theme}${t.browser && t.browser !== 'chromium' ? `, ${t.browser}` : ''})`,
       '',
       `- Tile: \`${t.id}\` (${t.decision === 'reject' ? 'rejected' : 'pending, flagged by automatic checks'})`,
       `- Screenshot: \`${t.screenshot}\``,

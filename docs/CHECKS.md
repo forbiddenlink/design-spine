@@ -37,5 +37,5 @@ Source: `src/lib/capture.ts`, `src/lib/blank.ts` and `flags()` in `src/ui/review
 
 - Blank-region detection is a heuristic. A flat hero panel with no text can be flagged, and a skeleton with a subtle shimmer can pass. Treat a flag as "look here".
 - Overflow is measured on the document. A scroll container that overflows inside a fixed-width page is not reported.
-- Checks run in Chromium only.
+- Checks run in every engine you capture (Chromium by default; see Browsers in the usage guide). A check that passes in one engine can fail in another, so each engine's tile is judged on its own.
 - The stability check is a bounded sample. It cannot prove a page never changes.

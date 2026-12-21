@@ -440,6 +440,9 @@ progress::-moz-progress-bar {
   padding: 6px;
   color: var(--grey);
 }
+.field[hidden] {
+  display: none;
+}
 .field {
   display: grid;
   gap: 6px;

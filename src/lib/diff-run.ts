@@ -11,6 +11,7 @@ import {
 } from './diff.ts'
 import { evaluateGate } from './gate.ts'
 import { sha256 } from './hash.ts'
+import { parseTileId } from './names.ts'
 import { baselinesDir, loadBaselineManifest, loadReview, loadRun, runIdOf } from './runs.ts'
 import type { BaselineEntry, Box } from './types.ts'
 
@@ -189,7 +190,10 @@ export async function diffRun(o: DiffRunOptions): Promise<DiffRunResult> {
     ...(run.coverage ?? []).map((entry) => entry.id),
   ])
   const orphans = Object.keys(baselineManifest?.tiles ?? {}).filter(
-    (id) => !planned.has(id) && (!run.themesOnly || id.endsWith(`__${run.themesOnly}`)),
+    (id) =>
+      !planned.has(id) &&
+      (!run.themesOnly || parseTileId(id).theme === run.themesOnly) &&
+      (!run.browsers || run.browsers.includes(parseTileId(id).browser)),
   )
   const gateReasons = o.strict
     ? [

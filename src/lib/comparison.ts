@@ -263,6 +263,7 @@ export function* comparisonSteps(
         id: tile.id,
         viewport: tile.viewport,
         theme: tile.theme,
+        browser: tile.browser,
         width: entry.width,
         height: entry.height,
         ratio: entry.ratio ?? 0,

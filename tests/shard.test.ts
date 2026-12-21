@@ -50,6 +50,19 @@ describe('assignShards', () => {
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1)
   })
 
+  it('deals each browser of a route x state x viewport as its own group, themes together', () => {
+    const multi = (['chromium', 'firefox'] as const).flatMap((browser) =>
+      ['light', 'dark'].map((t) => ({ ...job('/a', 'ideal', 390, t), browser })),
+    )
+    const owners = assignShards(multi, 2)
+    expect(owners).toEqual([1, 1, 2, 2])
+  })
+
+  it('splits a chromium-only plan the same whether or not browsers are named', () => {
+    const named = jobs.map((j) => ({ ...j, browser: 'chromium' }))
+    expect(assignShards(named, 3)).toEqual(assignShards(jobs, 3))
+  })
+
   it('leaves a shard empty when there are more shards than groups', () => {
     expect(assignShards([job('/a', 'ideal', 390, 'light')], 4)).toEqual([1])
   })

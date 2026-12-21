@@ -73,6 +73,7 @@ export interface InnerCapture {
   base: string
   routes?: string
   shard?: string
+  browser?: string
   concurrency: string
 }
 
@@ -85,6 +86,7 @@ export function innerCaptureArgs(o: InnerCapture): string[] {
     o.base,
     ...(o.routes ? ['--routes', o.routes] : []),
     ...(o.shard ? ['--shard', o.shard] : []),
+    ...(o.browser ? ['--browser', o.browser] : []),
     '--concurrency',
     o.concurrency,
   ]

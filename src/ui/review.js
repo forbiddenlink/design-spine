@@ -24,6 +24,8 @@ const state = {
   evidence: '',
   viewport: '',
   theme: '',
+  browser: '',
+  multiBrowser: false,
   focus: null,
   drafts: new Map(),
   pending: new Map(),
@@ -93,6 +95,11 @@ function flags(t) {
   return (state.flags[t.id] || []).map((text) => text.charAt(0).toUpperCase() + text.slice(1))
 }
 const isFlagged = (t) => flags(t).length > 0
+const BROWSER_ORDER = ['chromium', 'firefox', 'webkit']
+/** Runs from before browsers existed carry no field and are Chromium. */
+const browserOf = (item) => item.browser ?? 'chromium'
+/** The engine shows only in a run that holds more than Chromium, so Chromium-only runs read as before. */
+const browserLabel = (item) => (state.multiBrowser ? ` · ${browserOf(item)}` : '')
 /** Filters live in the URL so a reload or a shared link reopens the same review queue. */
 const FILTER_PARAMS = [
   ['q', 'search'],
@@ -100,6 +107,7 @@ const FILTER_PARAMS = [
   ['evidence', 'evidence'],
   ['width', 'viewport'],
   ['theme', 'theme'],
+  ['browser', 'browser'],
 ]
 const TOGGLE_PARAMS = [
   ['flagged', 'onlyFlagged', '#f-flagged'],
@@ -120,6 +128,7 @@ function readFiltersFromUrl() {
   $('#status-filter').value = state.status
   $('#comparison-filter').value = state.evidence
   $('#theme-filter').value = state.theme
+  $('#browser-filter').value = state.browser
 }
 function writeFiltersToUrl() {
   const url = new URL(location.href)
@@ -157,6 +166,7 @@ function visibleTiles() {
         (!state.status || decision(t) === state.status) &&
         (!state.viewport || String(t.viewport) === state.viewport) &&
         (!state.theme || t.theme === state.theme) &&
+        (!state.browser || browserOf(t) === state.browser) &&
         `${t.route} ${t.state}`.toLowerCase().includes(state.search),
     )
     .sort(
@@ -164,6 +174,7 @@ function visibleTiles() {
         routeOrder.get(a.route) - routeOrder.get(b.route) ||
         a.state.localeCompare(b.state) ||
         a.viewport - b.viewport ||
+        BROWSER_ORDER.indexOf(browserOf(a)) - BROWSER_ORDER.indexOf(browserOf(b)) ||
         (a.theme === b.theme ? 0 : a.theme === 'light' ? -1 : 1),
     )
 }
@@ -240,6 +251,16 @@ async function load() {
       select.add(new Option(`${width}px`, String(width)))
     select.value = state.viewport
     if (select.value !== state.viewport) state.viewport = ''
+    const engines = BROWSER_ORDER.filter((name) =>
+      data.run.tiles.some((t) => browserOf(t) === name),
+    )
+    state.multiBrowser = engines.some((name) => name !== 'chromium')
+    $('#browser-field').hidden = engines.length < 2
+    const browserSelect = $('#browser-filter')
+    browserSelect.replaceChildren(new Option('All browsers', ''))
+    for (const name of engines) browserSelect.add(new Option(name, name))
+    browserSelect.value = state.browser
+    if (browserSelect.value !== state.browser) state.browser = ''
     state.loading = false
     render()
     loadComparison(data.comparison)
@@ -481,6 +502,7 @@ function renderCoverage() {
             entry.viewport +
             'px · ' +
             entry.theme +
+            browserLabel(entry) +
             ': ' +
             entry.outcome +
             (entry.reason ? `: ${entry.reason}` : ''),
@@ -497,12 +519,15 @@ function renderCoverage() {
     const columns = [
       ...new Map(
         coverage.map((entry) => [
-          `${entry.viewport}:${entry.theme}`,
-          { viewport: entry.viewport, theme: entry.theme },
+          `${entry.viewport}:${browserOf(entry)}:${entry.theme}`,
+          { viewport: entry.viewport, browser: browserOf(entry), theme: entry.theme },
         ]),
       ).values(),
     ].sort(
-      (a, b) => a.viewport - b.viewport || (a.theme === b.theme ? 0 : a.theme === 'light' ? -1 : 1),
+      (a, b) =>
+        a.viewport - b.viewport ||
+        BROWSER_ORDER.indexOf(a.browser) - BROWSER_ORDER.indexOf(b.browser) ||
+        (a.theme === b.theme ? 0 : a.theme === 'light' ? -1 : 1),
     )
     const head = el('thead')
     const headers = el('tr')
@@ -510,7 +535,7 @@ function renderCoverage() {
     label.scope = 'col'
     headers.append(label)
     for (const column of columns) {
-      const header = el('th', null, `${column.viewport}px · ${column.theme}`)
+      const header = el('th', null, `${column.viewport}px · ${column.theme}${browserLabel(column)}`)
       header.scope = 'col'
       headers.append(header)
     }
@@ -538,7 +563,10 @@ function renderCoverage() {
       row.append(label)
       for (const column of columns) {
         const entry = entries.find(
-          (item) => item.viewport === column.viewport && item.theme === column.theme,
+          (item) =>
+            item.viewport === column.viewport &&
+            item.theme === column.theme &&
+            browserOf(item) === column.browser,
         )
         const cell = el('td')
         const tile = entry && tiles.get(entry.id)
@@ -629,6 +657,7 @@ function updateCoverageDecisions() {
         tile.viewport +
         'px · ' +
         tile.theme +
+        browserLabel(tile) +
         ' · ' +
         label +
         flagText,
@@ -646,6 +675,7 @@ function renderStats() {
     state.evidence,
     state.viewport,
     state.theme,
+    state.browser,
     state.onlyFlagged,
     state.onlyWarnings,
     state.onlyChanged,
@@ -771,11 +801,15 @@ function renderTile(t) {
       t.viewport +
       ' pixels, ' +
       t.theme +
+      (state.multiBrowser ? ', ' + browserOf(t) : '') +
       ', ' +
       decisionLabel(t).toLowerCase(),
   )
   const head = el('div', 'head')
-  head.append(el('span', null, `${t.viewport}px · ${t.theme}`), el('span', null, decisionLabel(t)))
+  head.append(
+    el('span', null, `${t.viewport}px · ${t.theme}${browserLabel(t)}`),
+    el('span', null, decisionLabel(t)),
+  )
   const thumb = el('div', 'thumb')
   thumb.tabIndex = 0
   thumb.setAttribute('role', 'region')
@@ -788,7 +822,7 @@ function renderTile(t) {
     const img = el('img')
     img.loading = 'lazy'
     img.src = apiPath(`/img/${encodeURIComponent(t.file)}`)
-    img.alt = `${t.route} · ${t.state} · ${t.viewport}px · ${t.theme}`
+    img.alt = `${t.route} · ${t.state} · ${t.viewport}px · ${t.theme}${browserLabel(t)}`
     img.addEventListener('click', () => openBox(t, inspect))
     img.addEventListener('error', () => {
       thumb.replaceChildren(
@@ -1104,7 +1138,7 @@ function renderGroups(main, visible) {
     const meta = el(
       'p',
       'group-meta',
-      `${first.viewport}px ${first.theme} · ${pending} not yet approved`,
+      `${first.viewport}px ${first.theme}${browserLabel(first)} · ${pending} not yet approved`,
     )
     const members = el('details', 'group-members-wrap')
     members.append(el('summary', null, `Show ${g.tiles.length} tiles`))
@@ -1138,7 +1172,9 @@ function confirmGroup(group, opener) {
     `This approves ${targets.length} tile${targets.length === 1 ? '' : 's'} that you have not approved yet. Each is saved on its own and can be undone one at a time.`
   const ul = $('#group-dialog-members')
   ul.replaceChildren(
-    ...targets.map((t) => el('li', null, `${t.route} · ${t.state} · ${t.viewport}px ${t.theme}`)),
+    ...targets.map((t) =>
+      el('li', null, `${t.route} · ${t.state} · ${t.viewport}px ${t.theme}${browserLabel(t)}`),
+    ),
   )
   $('#group-note').value = ''
   const error = $('#group-dialog-error')
@@ -1298,7 +1334,7 @@ async function save(t, patch) {
 const noteFor = (t) => (state.drafts.get(t.id) ?? state.review[t.id]?.note ?? '').trim()
 /** Approving past automatic findings needs a written reason; the server enforces the same rule. */
 function askForReason(t) {
-  const message = `${t.route} · ${t.state} · ${t.viewport}px ${t.theme} has findings: ${flags(t).join('; ')}. Write why they are acceptable in the note, then approve.`
+  const message = `${t.route} · ${t.state} · ${t.viewport}px ${t.theme}${browserLabel(t)} has findings: ${flags(t).join('; ')}. Write why they are acceptable in the note, then approve.`
   setSaveStatus(message)
   if ($('#lightbox').open) {
     $('.viewer-note').open = true
@@ -1600,7 +1636,7 @@ function updateViewer() {
   updateViewerControls()
   $('#viewer-title').textContent = `${tile.route} · ${tile.state}`
   $('#viewer-position').textContent =
-    `${tile.viewport}px · ${tile.theme} · ${index + 1} of ${tiles.length}`
+    `${tile.viewport}px · ${tile.theme}${browserLabel(tile)} · ${index + 1} of ${tiles.length}`
   const comparison = state.comparison[tile.id] || {}
   for (const radio of modeRadios())
     radio.disabled =
@@ -1718,7 +1754,8 @@ function updateViewer() {
     ', ' +
     tile.viewport +
     'px, ' +
-    tile.theme
+    tile.theme +
+    (state.multiBrowser ? ', ' + browserOf(tile) : '')
   if (noDiff) img.removeAttribute('src')
   else
     img.src =
@@ -2058,6 +2095,7 @@ function clearFilters() {
   state.evidence = ''
   state.viewport = ''
   state.theme = ''
+  state.browser = ''
   state.onlyFlagged = false
   state.onlyWarnings = false
   state.onlyUnreviewed = false
@@ -2065,7 +2103,13 @@ function clearFilters() {
   state.groupView = false
   $('#f-groups').setAttribute('aria-pressed', 'false')
   $('#search').value = ''
-  for (const id of ['#status-filter', '#comparison-filter', '#viewport-filter', '#theme-filter'])
+  for (const id of [
+    '#status-filter',
+    '#comparison-filter',
+    '#viewport-filter',
+    '#theme-filter',
+    '#browser-filter',
+  ])
     $(id).value = ''
   $('#f-changed').setAttribute('aria-pressed', 'false')
   $('#f-flagged').setAttribute('aria-pressed', 'false')
@@ -2102,6 +2146,7 @@ for (const [id, key] of [
   ['#comparison-filter', 'evidence'],
   ['#viewport-filter', 'viewport'],
   ['#theme-filter', 'theme'],
+  ['#browser-filter', 'browser'],
 ])
   $(id).addEventListener('change', (event) => {
     state.page = 0

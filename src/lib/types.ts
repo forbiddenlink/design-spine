@@ -1,3 +1,5 @@
+import type { BrowserName } from './names.ts'
+
 export type ThemeMethod = 'localStorage' | 'class' | 'media'
 
 export interface ThemesConfig {
@@ -63,6 +65,8 @@ export interface Manifest {
   baseUrl: string
   viewports: number[]
   themes: ThemesConfig
+  /** Engines to capture in; absent means Chromium only. */
+  browsers?: BrowserName[]
   initScripts?: { localStorage: Record<string, string> }[]
   routes: RouteDef[]
   capture?: CapturePolicy
@@ -93,6 +97,8 @@ export interface Tile {
   state: string
   viewport: number
   theme: 'light' | 'dark'
+  /** Absent on runs from before browsers existed, which are Chromium. */
+  browser?: BrowserName
   status: number
   /** From the state's expectStatus: this status is the design, not a defect. */
   expectedStatus?: number
@@ -140,6 +146,7 @@ export interface CoverageEntry {
   state: string
   viewport: number
   theme: 'light' | 'dark'
+  browser?: BrowserName
   outcome: 'planned' | 'captured' | 'failed' | 'skipped' | 'excluded' | 'filtered'
   reason?: string
   /** Legacy: runs before `filtered` recorded route-filter omissions as `excluded`. */
@@ -149,7 +156,10 @@ export interface CoverageEntry {
 export interface Provenance {
   commit: string | null
   dirty: boolean | null
+  /** Version of Chromium when it was captured, else of the first engine. */
   browser: string
+  /** Version of every engine in the run; absent on runs from before browsers existed. */
+  engines?: Partial<Record<BrowserName, string>>
   runtime: string
   platform: string
   manifestHash: string
@@ -181,6 +191,8 @@ export interface RunRecord {
   coverage?: CoverageEntry[]
   /** Set when the manifest captured one theme; baselines of the other theme are not orphans. */
   themesOnly?: 'light' | 'dark'
+  /** Engines this run captured; baselines of other engines are not orphans. */
+  browsers?: BrowserName[]
   provenance?: Provenance
   /** Set on a run made with `--shard`; `spine merge` removes it. Other shards' tiles are `filtered`. */
   shard?: ShardInfo
@@ -214,6 +226,7 @@ export interface HandoffTile {
   state: string
   viewport: number
   theme: 'light' | 'dark'
+  browser?: BrowserName
   /** `reject` is a reviewer's decision; `pending` is an undecided tile with automatic findings. */
   decision: 'reject' | 'pending'
   /** Absolute path of the captured screenshot. */

@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { sha256 } from './hash.ts'
+import { BROWSERS, type BrowserName } from './names.ts'
 import { type Manifest, STRESS_KINDS, type StressKind } from './types.ts'
 
 type ObjectValue = Record<string, unknown>
@@ -83,10 +84,31 @@ function validateInitScripts(value: unknown, path: string): void {
   }
 }
 
+/** Engine names from a manifest list or a `--browser` value, each one valid and listed once. */
+export function parseBrowsers(value: unknown, where: string): BrowserName[] {
+  if (!Array.isArray(value) || !value.length)
+    throw new Error(`${where}: expected a non-empty list of ${BROWSERS.join(', ')}`)
+  for (const name of value)
+    if (typeof name !== 'string' || !(BROWSERS as readonly string[]).includes(name))
+      throw new Error(
+        `${where}: unknown browser ${JSON.stringify(name)}. Use ${BROWSERS.join(', ')}.`,
+      )
+  if (new Set(value).size !== value.length) throw new Error(`${where}: duplicate browsers`)
+  return value as BrowserName[]
+}
+
 /** Validate structure without exposing session contents or executing setup prose. */
 export function validateManifest(value: unknown, root?: string): Manifest {
   const m = {
-    ...object(value, '', ['baseUrl', 'viewports', 'themes', 'initScripts', 'routes', 'capture']),
+    ...object(value, '', [
+      'baseUrl',
+      'viewports',
+      'themes',
+      'browsers',
+      'initScripts',
+      'routes',
+      'capture',
+    ]),
   }
   string(m.baseUrl, 'baseUrl')
   try {
@@ -114,6 +136,7 @@ export function validateManifest(value: unknown, root?: string): Manifest {
   if (theme.key !== undefined) string(theme.key, 'themes.key')
   if (theme.only !== undefined && theme.only !== 'light' && theme.only !== 'dark')
     throw new Error('manifest themes.only: expected light or dark')
+  if (m.browsers !== undefined) parseBrowsers(m.browsers, 'manifest browsers')
   if (m.initScripts !== undefined) validateInitScripts(m.initScripts, 'initScripts')
   if (m.capture !== undefined) {
     const policy = object(m.capture, 'capture', [

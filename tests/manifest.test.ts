@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateManifest } from '../src/lib/manifest.ts'
+import { parseBrowsers, validateManifest } from '../src/lib/manifest.ts'
 
 const valid = {
   baseUrl: 'http://localhost:3000',
@@ -20,6 +20,25 @@ describe('manifest preflight', () => {
       themes: { light: 'light', dark: 'dark', method: 'media' },
     })
     expect(minimal).not.toHaveProperty('viewports')
+  })
+  it('keeps browsers optional and accepts a list of engines', () => {
+    expect(validateManifest(valid)).not.toHaveProperty('browsers')
+    const withBrowsers = { ...valid, browsers: ['chromium', 'firefox', 'webkit'] }
+    expect(validateManifest(withBrowsers)).toEqual(withBrowsers)
+  })
+  it('names the unknown browser and the valid ones', () => {
+    expect(() => validateManifest({ ...valid, browsers: ['chromium', 'edge'] })).toThrow(
+      /manifest browsers: unknown browser "edge". Use chromium, firefox, webkit./,
+    )
+    expect(() => validateManifest({ ...valid, browsers: [] })).toThrow(/non-empty list/)
+    expect(() => validateManifest({ ...valid, browsers: ['firefox', 'firefox'] })).toThrow(
+      /duplicate browsers/,
+    )
+    expect(() => validateManifest({ ...valid, browsers: 'firefox' })).toThrow(/non-empty list/)
+  })
+  it('parses a --browser list with the flag named in the error', () => {
+    expect(parseBrowsers(['firefox', 'webkit'], '--browser')).toEqual(['firefox', 'webkit'])
+    expect(() => parseBrowsers(['safari'], '--browser')).toThrow(/--browser: unknown browser/)
   })
   it.each([
     { ...valid, viewports: [] },
@@ -97,7 +116,7 @@ describe('unknown option hints', () => {
   })
   it('lists the valid options when nothing is close', () => {
     expect(() => validateManifest({ ...valid, screenshots: true })).toThrow(
-      'manifest screenshots: unknown option. Valid options: baseUrl, viewports, themes, initScripts, routes, capture',
+      'manifest screenshots: unknown option. Valid options: baseUrl, viewports, themes, browsers, initScripts, routes, capture',
     )
   })
 })

@@ -2,14 +2,22 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { type Browser, type BrowserContext, chromium, type Request } from 'playwright'
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserType,
+  chromium,
+  firefox,
+  type Request,
+  webkit,
+} from 'playwright'
 import { PNG } from 'pngjs'
 import { ariaFileFor } from './aria.ts'
 import { findBlankBoxes, findBlankPage } from './blank.ts'
 import { explainFlake } from './flake.ts'
 import { sha256 } from './hash.ts'
 import { fingerprint, validateManifest } from './manifest.ts'
-import { routeSlug, tileFilename, tileId } from './names.ts'
+import { type BrowserName, DEFAULT_BROWSER, routeSlug, tileFilename, tileId } from './names.ts'
 import { redactUrls, safeUrl } from './redact.ts'
 import { carryReview } from './review.ts'
 import { fillParams } from './routes.ts'
@@ -47,6 +55,7 @@ export interface CaptureJob {
   state: StateDef
   viewport: number
   theme: 'light' | 'dark'
+  browser: BrowserName
 }
 
 /**
@@ -68,6 +77,7 @@ const THEMES = ['light', 'dark'] as const
 export function planJobs(
   manifest: Manifest,
   onlyRoutes?: string[],
+  browsers: readonly BrowserName[] = manifest.browsers ?? [DEFAULT_BROWSER],
 ): { jobs: CaptureJob[]; skipped: string[]; coverage: CoverageEntry[] } {
   const jobs: CaptureJob[] = []
   const skipped: string[] = []
@@ -91,27 +101,29 @@ export function planJobs(
       if (outcome === 'skipped') skipped.push(`${r.path} / ${st.name}: ${reason}`)
       const withQuery = st.query ? `${path}${st.query.startsWith('?') ? '' : '?'}${st.query}` : path
       for (const viewport of manifest.viewports)
-        for (const theme of THEMES.filter(
-          (t) => !manifest.themes.only || t === manifest.themes.only,
-        )) {
-          coverage.push({
-            id: tileId(r.path, st.name, viewport, theme),
-            route: r.path,
-            state: st.name,
-            viewport,
-            theme,
-            outcome,
-            reason,
-            ...(outcome === 'excluded' ? { exclusionSource: 'manifest' as const } : {}),
-          })
-          if (outcome === 'planned')
-            jobs.push({ route: r.path, path: withQuery, state: st, viewport, theme })
-        }
+        for (const browser of browsers)
+          for (const theme of THEMES.filter(
+            (t) => !manifest.themes.only || t === manifest.themes.only,
+          )) {
+            coverage.push({
+              id: tileId(r.path, st.name, viewport, theme, browser),
+              route: r.path,
+              state: st.name,
+              viewport,
+              theme,
+              browser,
+              outcome,
+              reason,
+              ...(outcome === 'excluded' ? { exclusionSource: 'manifest' as const } : {}),
+            })
+            if (outcome === 'planned')
+              jobs.push({ route: r.path, path: withQuery, state: st, viewport, theme, browser })
+          }
     }
   }
   const files = new Map<string, CaptureJob>()
   for (const job of jobs) {
-    const file = tileFilename(job.route, job.state.name, job.viewport, job.theme)
+    const file = tileFilename(job.route, job.state.name, job.viewport, job.theme, job.browser)
     // Case-insensitive filesystems treat About.png and about.png as one file.
     const key = file.toLowerCase()
     const other = files.get(key)
@@ -129,7 +141,12 @@ export function planJobs(
   return { jobs, skipped, coverage }
 }
 
-export function captureProvenance(root: string, manifest: Manifest, browser: string): Provenance {
+export function captureProvenance(
+  root: string,
+  manifest: Manifest,
+  browser: string,
+  engines?: Partial<Record<BrowserName, string>>,
+): Provenance {
   let commit: string | null = null
   let dirty: boolean | null = null
   try {
@@ -148,6 +165,7 @@ export function captureProvenance(root: string, manifest: Manifest, browser: str
     commit,
     dirty,
     browser,
+    ...(engines ? { engines } : {}),
     runtime: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}`,
     platform: `${process.platform}/${process.arch}`,
     manifestHash: fingerprint(manifest),
@@ -524,15 +542,16 @@ async function captureTile(
   outDir: string,
   cwd: string,
 ): Promise<Tile> {
-  const file = tileFilename(job.route, job.state.name, job.viewport, job.theme)
+  const file = tileFilename(job.route, job.state.name, job.viewport, job.theme, job.browser)
   const tile: Tile = {
-    id: tileId(job.route, job.state.name, job.viewport, job.theme),
+    id: tileId(job.route, job.state.name, job.viewport, job.theme, job.browser),
     file,
     route: job.route,
     path: job.path,
     state: job.state.name,
     viewport: job.viewport,
     theme: job.theme,
+    browser: job.browser,
     recipeHash: fingerprint({
       route: job.route,
       path: job.path,
@@ -606,7 +625,7 @@ async function captureTile(
       // is fixed per tile (a hash of the tile id): each tile is repeatable between runs, and
       // different tiles stay independent. Context-level init scripts run before page scripts on
       // every navigation.
-      const seed = hashSeed(tileId(job.route, job.state.name, job.viewport, job.theme))
+      const seed = hashSeed(tileId(job.route, job.state.name, job.viewport, job.theme, job.browser))
       await ctx.addInitScript((initial: number) => {
         let a = initial
         Math.random = () => {
@@ -912,6 +931,8 @@ export interface CaptureOptions {
   /** Written to run.json instead of baseUrl when the capture reaches the app by another name. */
   recordedBaseUrl?: string
   routes?: string[]
+  /** Overrides the manifest's `browsers`. */
+  browsers?: BrowserName[]
   /** Capture only this slice of the planned tiles; see assignShards. */
   shard?: ShardInfo
   concurrency: number
@@ -944,6 +965,53 @@ export async function assertReachable(baseUrl: string, timeoutMs = 10000): Promi
   }
 }
 
+const ENGINES: Record<BrowserName, BrowserType> = { chromium, firefox, webkit }
+
+/** A launch failure for an engine whose binary is missing says how to install it, not a stack. */
+export function explainLaunchError(name: BrowserName, error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/Executable doesn't exist|playwright install/i.test(message))
+    return new Error(
+      `${name} is not installed. Run \`npx playwright install ${name}\` (add --with-deps on Linux), or capture with --docker.`,
+    )
+  return new Error(`Could not launch ${name}: ${message.split('\n')[0]}`)
+}
+
+/** One browser per engine, shared by every tile of that engine. All close if any fails to launch. */
+async function launchEngines(names: readonly BrowserName[]): Promise<Map<BrowserName, Browser>> {
+  const launched = new Map<BrowserName, Browser>()
+  try {
+    for (const name of names) {
+      try {
+        launched.set(name, await ENGINES[name].launch())
+      } catch (e) {
+        throw explainLaunchError(name, e)
+      }
+    }
+  } catch (e) {
+    await Promise.all([...launched.values()].map((b) => b.close().catch(() => {})))
+    throw e
+  }
+  return launched
+}
+
+function provenanceFor(
+  root: string,
+  manifest: Manifest,
+  engines: Map<BrowserName, Browser>,
+): Provenance {
+  const versions = Object.fromEntries(
+    [...engines].map(([name, b]) => [name, b.version()]),
+  ) as Partial<Record<BrowserName, string>>
+  const primary = engines.has(DEFAULT_BROWSER) ? DEFAULT_BROWSER : [...engines.keys()][0]
+  return captureProvenance(
+    root,
+    manifest,
+    primary ? (versions[primary] as string) : '',
+    engines.size > 1 || primary !== DEFAULT_BROWSER ? versions : undefined,
+  )
+}
+
 /** Keep this shard's jobs; tiles of other shards stay in coverage as `filtered`, not failed. */
 function applyShard(
   all: CaptureJob[],
@@ -953,7 +1021,9 @@ function applyShard(
   if (!shard) return { jobs: all, shardCoverage: coverage }
   const owners = assignShards(all, shard.total)
   const jobs = all.filter((_, i) => owners[i] === shard.index)
-  const mine = new Set(jobs.map((j) => tileId(j.route, j.state.name, j.viewport, j.theme)))
+  const mine = new Set(
+    jobs.map((j) => tileId(j.route, j.state.name, j.viewport, j.theme, j.browser)),
+  )
   return {
     jobs,
     shardCoverage: coverage.map((entry) =>
@@ -968,7 +1038,8 @@ export async function runCapture(
   opts: CaptureOptions,
 ): Promise<{ run: RunRecord; dir: string; skipped: string[] }> {
   const manifest = validateManifest({ ...opts.manifest, baseUrl: opts.baseUrl }, opts.root)
-  const planned = planJobs(manifest, opts.routes)
+  const browsers = opts.browsers ?? manifest.browsers ?? [DEFAULT_BROWSER]
+  const planned = planJobs(manifest, opts.routes, browsers)
   const { skipped, coverage } = planned
   if (!planned.jobs.length)
     throw new Error('No capturable tiles (all states are todo, or routes filter matched nothing).')
@@ -978,14 +1049,23 @@ export async function runCapture(
   const startedAt = new Date()
   const dir = createRunDirectory(opts.root, startedAt)
   const id = basename(dir)
-  const browser = await chromium.launch()
+  // Every selected engine launches, even one this shard has no tiles for, so shards record the same
+  // provenance and `spine merge` accepts them.
+  const engines = await launchEngines(browsers)
   const tiles: Tile[] = new Array(jobs.length)
   let next = 0
   let done = 0
   const worker = async (): Promise<void> => {
     while (next < jobs.length) {
       const i = next++
-      const tile = await captureTile(browser, manifest, jobs[i] as CaptureJob, dir, opts.root)
+      const job = jobs[i] as CaptureJob
+      const tile = await captureTile(
+        engines.get(job.browser) as Browser,
+        manifest,
+        job,
+        dir,
+        opts.root,
+      )
       tiles[i] = tile
       opts.log?.(
         `[${++done}/${jobs.length}] ${tile.id} status=${tile.status}${tile.error ? ` ERROR ${tile.error}` : ''}`,
@@ -995,7 +1075,7 @@ export async function runCapture(
   try {
     await Promise.all(Array.from({ length: Math.max(1, opts.concurrency) }, worker))
   } finally {
-    await browser.close()
+    await Promise.all([...engines.values()].map((b) => b.close()))
   }
   markUnappliedDarkTheme(tiles)
   const run: RunRecord = {
@@ -1006,13 +1086,14 @@ export async function runCapture(
     baseUrl: redactUrls(opts.recordedBaseUrl ?? manifest.baseUrl),
     tiles,
     ...(manifest.themes.only ? { themesOnly: manifest.themes.only } : {}),
+    browsers,
     ...(opts.shard ? { shard: opts.shard } : {}),
     coverage: shardCoverage.map((entry) => {
       if (entry.outcome !== 'planned') return entry
       const tile = tiles.find((t) => t.id === entry.id)
       return { ...entry, outcome: tile && !tile.error ? 'captured' : 'failed', reason: tile?.error }
     }),
-    provenance: captureProvenance(opts.root, manifest, browser.version()),
+    provenance: provenanceFor(opts.root, manifest, engines),
   }
   writeJson(join(dir, 'run.json'), run)
   if (previous) {
@@ -1050,11 +1131,12 @@ export function markUnappliedDarkTheme(tiles: Tile[]): void {
   const light = new Map(
     tiles
       .filter((t) => t.theme === 'light' && t.imageHash)
-      .map((t) => [tileId(t.route, t.state, t.viewport, 'light'), t.imageHash]),
+      .map((t) => [tileId(t.route, t.state, t.viewport, 'light', t.browser), t.imageHash]),
   )
   for (const t of tiles) {
     if (t.theme !== 'dark' || !t.imageHash) continue
-    if (light.get(tileId(t.route, t.state, t.viewport, 'light')) !== t.imageHash) continue
+    if (light.get(tileId(t.route, t.state, t.viewport, 'light', t.browser)) !== t.imageHash)
+      continue
     t.warnings = [
       ...(t.warnings ?? []),
       'Dark capture is identical to light; the theme may not have applied. Check themes.method and key in the manifest.',

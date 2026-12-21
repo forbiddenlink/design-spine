@@ -19,8 +19,23 @@ export function routeSlug(path: string): string {
   return slug || 'home'
 }
 
-export function tileId(route: string, state: string, viewport: number, theme: string): string {
-  return `${routeSlug(route)}__${clean(state) || 'ideal'}__${viewport}__${theme}`
+export const BROWSERS = ['chromium', 'firefox', 'webkit'] as const
+export type BrowserName = (typeof BROWSERS)[number]
+export const DEFAULT_BROWSER: BrowserName = 'chromium'
+
+/**
+ * Chromium tiles keep the id and filename they had before browsers existed, so approved baselines
+ * keep matching. Only another engine adds a trailing browser segment.
+ */
+export function tileId(
+  route: string,
+  state: string,
+  viewport: number,
+  theme: string,
+  browser: BrowserName = DEFAULT_BROWSER,
+): string {
+  const id = `${routeSlug(route)}__${clean(state) || 'ideal'}__${viewport}__${theme}`
+  return browser === DEFAULT_BROWSER ? id : `${id}__${browser}`
 }
 
 export function tileFilename(
@@ -28,8 +43,20 @@ export function tileFilename(
   state: string,
   viewport: number,
   theme: string,
+  browser: BrowserName = DEFAULT_BROWSER,
 ): string {
-  return `${tileId(route, state, viewport, theme)}.png`
+  return `${tileId(route, state, viewport, theme, browser)}.png`
+}
+
+/** Engine and theme of a tile id; the browser segment, when present, is always last. */
+export function parseTileId(id: string): { browser: BrowserName; theme: string } {
+  const parts = id.split('__')
+  const last = parts[parts.length - 1] as string
+  const browser = (BROWSERS as readonly string[]).includes(last) ? (last as BrowserName) : undefined
+  return {
+    browser: browser ?? DEFAULT_BROWSER,
+    theme: (browser ? parts[parts.length - 2] : last) as string,
+  }
 }
 
 export function runIdFromDate(d: Date): string {

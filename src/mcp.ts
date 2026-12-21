@@ -52,6 +52,7 @@ export function spineListTiles(root: string, status?: TileStatus) {
       state: t.state,
       viewport: t.viewport,
       theme: t.theme,
+      ...(t.browser && t.browser !== 'chromium' ? { browser: t.browser } : {}),
       imagePath: join(dir, t.file),
       imageHash: t.imageHash ?? null,
       status: statusOf(review, t.id),

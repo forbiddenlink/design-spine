@@ -220,7 +220,7 @@ Checked 2026-11-15 against each vendor's pages. Chromatic works with Storybook, 
 ## Limits
 
 - `plan` reads file routes from the Next.js App Router and Pages Router, SvelteKit (`src/routes`), Astro (`src/pages`) and Nuxt (`pages/` or `app/pages/`). Outside Next.js the draft follows the OS color scheme (`themes.method: "media"`); change it if your app stores the theme elsewhere. For any other framework, `plan --sitemap https://your.site/sitemap.xml` drafts the routes from a sitemap, or write the manifest by hand. `plan --storybook http://localhost:6006` reads Storybook's `index.json` and plans one state per story; story iframes ignore the OS color scheme unless a Storybook theme addon or global reads it, so dark tiles match light ones until you set that up. Tag a story `skip-design-spine` to leave it out.
-- Chromium only. Tested on macOS, and the test suite runs on Linux in CI. Windows is not verified.
+- Chromium by default; Firefox and WebKit through `--browser` or the manifest's `browsers` list (`npx playwright install firefox webkit`). Tested on macOS, and the test suite runs on Linux in CI. Windows is not verified.
 - The CLI runs on Bun. The npm package bundles Bun 1.3.13 for macOS, Linux and Windows on x64 and arm64; other platforms need Bun 1.3.13+ installed. `--docker` also needs Docker and downloads a 2.6 GB image once.
 
 ## License
