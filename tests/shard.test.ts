@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -129,6 +129,43 @@ describe('mergeShards refusals', () => {
     expect(run.coverage?.map((c) => c.outcome)).toEqual(['captured', 'captured'])
     expect(run.shard).toBeUndefined()
     expect(readFileSync(join(dir, 'b.png'), 'utf8')).toBe('b')
+  })
+
+  it('carries review decisions only for tiles whose image is unchanged', () => {
+    setup()
+    const dirs = [
+      shardRun('s1', { index: 1, total: 2 }, 'a', {
+        tiles: [{ ...tile('a'), imageHash: 'same' }] as RunRecord['tiles'],
+      }),
+      shardRun('s2', { index: 2, total: 2 }, 'b', {
+        tiles: [{ ...tile('b'), imageHash: 'new' }] as RunRecord['tiles'],
+      }),
+    ]
+    const entry = {
+      decision: 'approve' as const,
+      note: 'ok',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    const { dir } = mergeShards(root, dirs, {
+      id: 'previous',
+      tiles: [
+        { ...tile('a'), imageHash: 'same' },
+        { ...tile('b'), imageHash: 'old' },
+      ] as RunRecord['tiles'],
+      review: { tiles: { a: entry, b: entry } },
+    })
+    const review = JSON.parse(readFileSync(join(dir, 'review.json'), 'utf8'))
+    expect(review).toEqual({ tiles: { a: entry } })
+  })
+
+  it('writes no review file when nothing carries', () => {
+    setup()
+    const dirs = [
+      shardRun('s1', { index: 1, total: 2 }, 'a'),
+      shardRun('s2', { index: 2, total: 2 }, 'b'),
+    ]
+    const { dir } = mergeShards(root, dirs, { id: 'previous', tiles: [], review: { tiles: {} } })
+    expect(existsSync(join(dir, 'review.json'))).toBe(false)
   })
 
   it('refuses a missing shard', () => {
