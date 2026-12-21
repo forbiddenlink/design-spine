@@ -156,3 +156,57 @@ describe('action capture-only mode', () => {
     })
   })
 })
+
+describe('action install step browser input', () => {
+  const script = stepScript('Install Design Spine and browsers')
+  const fake = mkdtempSync(join(tmpdir(), 'spine-action-install-'))
+  afterAll(() => rmSync(fake, { recursive: true, force: true }))
+  const bin = join(fake, 'bin')
+  const pwDir = join(fake, 'global', 'design-spine', 'node_modules', '.bin')
+  mkdirSync(bin, { recursive: true })
+  mkdirSync(pwDir, { recursive: true })
+  const log = join(fake, 'calls.log')
+  writeFileSync(
+    join(bin, 'npm'),
+    `#!/bin/sh\nif [ "$1" = root ]; then echo "${join(fake, 'global')}"; else echo "npm $*" >> "${log}"; fi\n`,
+    { mode: 0o755 },
+  )
+  writeFileSync(
+    join(pwDir, 'playwright'),
+    `#!/bin/sh\nfor a in "$@"; do echo "pw [$a]" >> "${log}"; done\n`,
+    {
+      mode: 0o755,
+    },
+  )
+  const run = (browser: string) => {
+    rmSync(log, { force: true })
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        SPINE_VERSION: '0.9.0',
+        SPINE_DOCKER: 'false',
+        SPINE_BROWSER: browser,
+      },
+      encoding: 'utf8',
+    })
+    let calls = ''
+    try {
+      calls = readFileSync(log, 'utf8')
+    } catch {}
+    return { result, calls }
+  }
+
+  it('installs each listed engine as its own argument', () => {
+    const { result, calls } = run('firefox,webkit')
+    expect(result.status).toBe(0)
+    expect(calls).toContain('pw [--with-deps]\npw [firefox]\npw [webkit]\n')
+  })
+
+  it('rejects a browser value that is not an engine list before installing anything', () => {
+    const { result, calls } = run('chromium *')
+    expect(result.status).toBe(2)
+    expect(result.stdout).toContain('::error::browser must be')
+    expect(calls).toBe('')
+  })
+})

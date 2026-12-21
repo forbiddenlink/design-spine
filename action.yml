@@ -80,13 +80,19 @@ runs:
       run: |
         # No lockfile applies to a global install, so skip lifecycle scripts: a compromised
         # transitive dependency would otherwise run with the job's token in scope.
+        # The browser input becomes playwright install arguments, so allow only engine names.
+        if [ -n "$SPINE_BROWSER" ] && ! printf '%s' "$SPINE_BROWSER" | grep -Eqx '(chromium|firefox|webkit)(,(chromium|firefox|webkit))*'; then
+          echo "::error::browser must be a comma-separated list of chromium, firefox and webkit; got: $SPINE_BROWSER"
+          exit 2
+        fi
         npm install -g --ignore-scripts "design-spine@$SPINE_VERSION"
         # The docker image ships every engine; only a native capture needs them installed here.
         # With no browser input the manifest decides, so a manifest that names more than Chromium
         # needs the input set for a native capture.
         if [ "$SPINE_DOCKER" != "true" ]; then
           BROWSERS="${SPINE_BROWSER:-chromium}"
-          "$(npm root -g)/design-spine/node_modules/.bin/playwright" install --with-deps ${BROWSERS//,/ }
+          IFS=, read -r -a ENGINES <<< "$BROWSERS"
+          "$(npm root -g)/design-spine/node_modules/.bin/playwright" install --with-deps "${ENGINES[@]}"
         fi
     - name: Capture
       id: capture
