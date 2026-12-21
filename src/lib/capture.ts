@@ -716,7 +716,7 @@ async function captureTile(
       tile.warnings = [...(tile.warnings ?? []), 'network never went idle; captured after load']
     })
     const finalPath = new URL(page.url()).pathname
-    if (finalPath.replace(/\/$/, '') !== (job.path.split('?')[0] ?? '').replace(/\/$/, '')) {
+    if (finalPath.replace(/\/$/, '') !== new URL(url).pathname.replace(/\/$/, '')) {
       tile.redirectedTo = finalPath
     }
     stage = 'state recipe'

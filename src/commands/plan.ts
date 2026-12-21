@@ -14,17 +14,29 @@ import {
 } from '../lib/routes.ts'
 import { writeJson } from '../lib/runs.ts'
 import { readSitemap } from '../lib/sitemap.ts'
+import {
+  readStoryIndex,
+  renamedStories,
+  SKIP_TAG,
+  storybookManifest,
+  storybookRoot,
+} from '../lib/storybook.ts'
 import { guard, hasDependency, packageScripts, root } from './shared.ts'
 
 export function registerPlan(program: Command): void {
   program
     .command('plan')
     .description(
-      'Scan file routes (Next.js app/ or pages/, SvelteKit, Astro, Nuxt), or read a sitemap, and write a draft design-spine.json',
+      'Scan file routes (Next.js app/ or pages/, SvelteKit, Astro, Nuxt), read a sitemap, or read a Storybook index, and write a draft design-spine.json',
     )
     .option('--app <dir>', 'Next.js app router directory (default: app or src/app)')
     .option('--sitemap <url>', 'read routes from a sitemap.xml URL instead of app/ (any framework)')
-    .option('--limit <n>', 'with --sitemap: keep at most this many routes', '200')
+    .option('--storybook <url>', 'plan one tile per story from a running or hosted Storybook')
+    .option(
+      '--limit <n>',
+      'with --sitemap or --storybook: keep at most this many routes or stories',
+      '200',
+    )
     .option('--out <file>', 'manifest path', 'design-spine.json')
     .option('--base <url>', 'base URL (default: http://localhost:3000, or the sitemap origin)')
     .option('--force', 'overwrite an existing manifest')
@@ -39,6 +51,7 @@ export function registerPlan(program: Command): void {
 export interface PlanOptions {
   app?: string
   sitemap?: string
+  storybook?: string
   limit: string
   out: string
   base?: string
@@ -85,8 +98,54 @@ function limitAndOut(raw: PlanOptions): { limit: number; out: string } {
   return { limit, out }
 }
 
+async function planStorybook(raw: PlanOptions, target: string): Promise<void> {
+  let url: URL
+  try {
+    url = new URL(target)
+  } catch {
+    throw new Error('--storybook: expected the Storybook URL, such as http://localhost:6006')
+  }
+  if (!/^https?:$/.test(url.protocol)) throw new Error('--storybook: expected http or https')
+  const { limit, out } = limitAndOut(raw)
+  const base = storybookRoot(url)
+  const index = await readStoryIndex(base, async (u) => {
+    const response = await fetch(u, { signal: AbortSignal.timeout(15000) })
+    return { status: response.status, json: () => response.json() as Promise<unknown> }
+  })
+  if (!index.ids.length) throw new Error('No stories found in the Storybook index.')
+  const ids = index.ids.slice(0, limit)
+  const manifest = storybookManifest(raw.base ?? base, ids)
+  writeJson(out, manifest)
+  const states = manifest.routes[0]?.states ?? []
+  console.log(`Stories from Storybook (${ids.length}):`)
+  for (const id of ids.slice(0, 10)) console.log(`  ${id}`)
+  if (ids.length > 10) console.log(`  ... and ${ids.length - 10} more`)
+  if (index.ids.length > ids.length)
+    console.warn(
+      `Kept the first ${ids.length} of ${index.ids.length} stories. Raise --limit to keep more.`,
+    )
+  const left = [
+    index.docs && `${index.docs} docs pages`,
+    index.tests && `${index.tests} component-test variants`,
+    index.tagged && `${index.tagged} tagged ${SKIP_TAG}`,
+  ].filter(Boolean)
+  if (left.length) console.log(`Skipped ${left.join(', ')}.`)
+  const renamed = renamedStories(ids, states)
+  if (renamed.length)
+    console.warn(
+      `${renamed.length} stories share a tile filename with another story, so their state names carry a numeric suffix: ${renamed.slice(0, 5).join(', ')}.`,
+    )
+  console.log(
+    `Wrote ${raw.out} with baseUrl ${manifest.baseUrl}: one state per story on ${manifest.routes[0]?.path}, each waiting for the story to render. Dark tiles use themes.method "media"; a story iframe only changes with the OS color scheme if a Storybook theme addon or global reads it.`,
+  )
+}
+
 export async function planAction(raw: PlanOptions): Promise<void> {
   {
+    if (raw.storybook) {
+      if (raw.sitemap) throw new Error('Pass --storybook or --sitemap, not both.')
+      return planStorybook(raw, raw.storybook)
+    }
     if (raw.sitemap) {
       let sitemap: URL
       try {

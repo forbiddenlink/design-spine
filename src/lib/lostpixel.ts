@@ -13,6 +13,7 @@ export interface LostPixelPage {
 }
 export interface LostPixelConfig {
   breakpoints?: number[]
+  storybookShots?: { storybookUrl?: string }
   pageShots?: {
     pages?: LostPixelPage[]
     pagesJsonUrl?: string
@@ -38,9 +39,18 @@ export function convertLostPixel(
   extraPages: unknown[] = [],
 ): { manifest: Manifest; notes: string[] } {
   const shots = config.pageShots
+  const storybook = config.storybookShots
+    ? `plan --storybook ${config.storybookShots.storybookUrl ?? '<url>'}`
+    : ''
   if (!shots)
-    throw new Error('No pageShots in the Lost Pixel config; only page shots can be imported.')
+    throw new Error(
+      `No pageShots in the Lost Pixel config; only page shots can be imported.${storybook ? ` For its Storybook shots, run: spine ${storybook}` : ''}`,
+    )
   const notes: string[] = []
+  if (storybook)
+    notes.push(
+      `storybookShots were not imported. Run \`spine ${storybook}\` to plan one tile per story; it writes its own manifest, so pass --out to keep both.`,
+    )
   const pages = [...(shots.pages ?? []), ...extraPages].filter((p, index) => {
     if (isPage(p)) return true
     notes.push(`Skipped page entry ${index}: it needs a string path and name.`)

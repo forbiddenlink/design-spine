@@ -14,7 +14,7 @@ This guide fits you if all of these are true:
 - You want a local review step and a CI gate, and you are fine reviewing screens in a browser on your own machine.
 - Your app is a Next.js app, or at least a site that serves plain URLs. `spine plan` reads Next.js, SvelteKit, Astro and Nuxt file routes, and the manifest works with any URL.
 
-It does not fit you if your coverage comes from Storybook, Ladle, Histoire or custom shots. Design Spine does not import those, and it has no story-level capture. See [Honest differences](#honest-differences).
+It fits Storybook only partly, and not Ladle, Histoire or custom shots. `spine plan --storybook <url>` plans one tile per story, but the import does not read `storybookShots`, and Design Spine has no dependency-based story skipping. See [Honest differences](#honest-differences).
 
 ## Walkthrough: `spine import lost-pixel`
 
@@ -57,7 +57,7 @@ It reads these parts of the config:
 
 ### What is not imported
 
-- **Storybook, Ladle, Histoire and custom shots** (`storybookShots`, `ladleShots`, `histoireShots`, `customShots`). If the config has no `pageShots`, the import fails with an error. If it has both, only the page shots come over.
+- **Storybook, Ladle, Histoire and custom shots** (`storybookShots`, `ladleShots`, `histoireShots`, `customShots`). If the config has no `pageShots`, the import fails with an error. If it has both, only the page shots come over. For `storybookShots`, the error or a note gives the matching command, `spine plan --storybook <url>`.
 - **Your existing baselines.** Lost Pixel's baseline images are not copied. You capture fresh screenshots, review them and approve them. Your first approval run is your new baseline.
 - **Per-page `threshold`.** Design Spine compares with one `spine diff --threshold` for the whole run. The import prints a note for each page that had its own.
 - **Per-page widths.** A page's own `breakpoints` or `viewport` width is added to the shared list, so every route is captured at every width. The import prints a note.
@@ -92,7 +92,8 @@ Read the notes the command prints. Each one points at a setting you may need to 
 | `beforeScreenshot` | State `steps` (for example a click) and `initScripts` (localStorage). Arbitrary code is not supported | No |
 | Login or cookies in a hook | State `storageState` file, or `initScripts` | No |
 | `filterShot` | `spine capture --routes /a,/b`, or `exclude` with a reason in the manifest | No |
-| `storybookShots`, `ladleShots`, `histoireShots` | Not supported | No |
+| `storybookShots` | Not imported; run `spine plan --storybook <url>` | No |
+| `ladleShots`, `histoireShots` | Not supported | No |
 | `customShots` | Not supported | No |
 | `flakynessRetries`, `waitBetweenFlakynessRetries` | `capture.stabilityAttempts` (captures each tile repeatedly to check it is stable) | No |
 | `shotConcurrency` | `spine capture --concurrency` | No |
@@ -138,7 +139,7 @@ To accept a change in CI, download the run artifact into `.design-spine/runs/`, 
 
 ## Honest differences
 
-- **Page shots only.** If most of your Lost Pixel coverage is Storybook or custom shots, Design Spine will not replace it. Keep another tool for component-level checks.
+- **Page shots only.** If most of your Lost Pixel coverage is Ladle, Histoire or custom shots, Design Spine will not replace it. Keep another tool for those. Storybook works through `plan --storybook`, without TurboSnap-style skipping of unchanged stories.
 - **Approval is a person, not a platform.** Review happens in a local browser UI, and approval is recorded in files you commit. There is no hosted dashboard, no shared review link and no per-reviewer accounts. The offline report (`spine report`) is the thing you can share.
 - **Everything is local.** Screenshots are never uploaded. That also means nothing keeps your history for you: prune old runs with `spine prune`, and keep baselines in git.
 - **More tiles than you had.** Each route is captured at every viewport and in both themes, and `spine plan --all-states` can draft more states per route. Expect a larger first review, then small ones.

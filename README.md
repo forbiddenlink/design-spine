@@ -153,7 +153,7 @@ npx spine doctor
 npx spine capture --start "npm run start"
 ```
 
-The import notes anything without an exact equivalent, such as per-page thresholds. Storybook and custom shots are not imported.
+The import notes anything without an exact equivalent, such as per-page thresholds. Custom shots are not imported. For Storybook shots, run `npx spine plan --storybook <url>` instead.
 
 For the full walkthrough, a config mapping table and the CI swap, see [docs/migrate-from-lost-pixel.md](docs/migrate-from-lost-pixel.md) or the [web version](https://design-spine.vercel.app/lost-pixel.html).
 
@@ -181,7 +181,7 @@ The skill runs as `/design-spine:design-spine`, and Claude also loads it on its 
 |---|---|
 | `init` | Guided first run: `plan`, `doctor`, then `capture` with the start command from `package.json`; stops at the first problem |
 | `demo` | Try it without an app: serves a bundled demo site, captures it before and after a redesign, and opens `review` on the changes. Writes to a temp directory (or `--dir`), approves nothing |
-| `plan` | Drafts `design-spine.json` from `app/` or `src/app/`, or from any site's sitemap with `--sitemap <url>` |
+| `plan` | Drafts `design-spine.json` from `app/` or `src/app/`, from any site's sitemap with `--sitemap <url>`, or from a Storybook with `--storybook <url>` |
 | `doctor` | Validates the manifest and lists unfinished coverage, without a browser |
 | `capture` | Screenshots every route x state x viewport x theme and runs the checks |
 | `review` | Local contact sheet for approve, reject and notes |
@@ -219,7 +219,7 @@ Checked 2026-11-15 against each vendor's pages. Chromatic works with Storybook, 
 
 ## Limits
 
-- `plan` reads file routes from the Next.js App Router and Pages Router, SvelteKit (`src/routes`), Astro (`src/pages`) and Nuxt (`pages/` or `app/pages/`). Outside Next.js the draft follows the OS color scheme (`themes.method: "media"`); change it if your app stores the theme elsewhere. For any other framework, `plan --sitemap https://your.site/sitemap.xml` drafts the routes from a sitemap, or write the manifest by hand.
+- `plan` reads file routes from the Next.js App Router and Pages Router, SvelteKit (`src/routes`), Astro (`src/pages`) and Nuxt (`pages/` or `app/pages/`). Outside Next.js the draft follows the OS color scheme (`themes.method: "media"`); change it if your app stores the theme elsewhere. For any other framework, `plan --sitemap https://your.site/sitemap.xml` drafts the routes from a sitemap, or write the manifest by hand. `plan --storybook http://localhost:6006` reads Storybook's `index.json` and plans one state per story; story iframes ignore the OS color scheme unless a Storybook theme addon or global reads it, so dark tiles match light ones until you set that up. Tag a story `skip-design-spine` to leave it out.
 - Chromium only. Tested on macOS, and the test suite runs on Linux in CI. Windows is not verified.
 - The CLI runs on Bun. The npm package bundles Bun 1.3.13 for macOS, Linux and Windows on x64 and arm64; other platforms need Bun 1.3.13+ installed. `--docker` also needs Docker and downloads a 2.6 GB image once.
 
