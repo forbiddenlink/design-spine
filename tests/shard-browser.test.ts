@@ -10,7 +10,8 @@ import type { Manifest } from '../src/lib/types.ts'
 
 const server = createServer((req, res) => {
   res.setHeader('content-type', 'text/html')
-  res.end(`<html><body><h1>${req.url}</h1></body></html>`)
+  const label = (req.url ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+  res.end(`<html><body><h1>${label}</h1></body></html>`)
 })
 let base = ''
 const roots: string[] = []
