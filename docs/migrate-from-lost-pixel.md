@@ -121,7 +121,7 @@ After:
 
 ```yaml
 - run: npm run build && (npm start &) && npx wait-on http://localhost:3000
-- uses: forbiddenlink/design-spine@v0.9.0
+- uses: forbiddenlink/design-spine@v0.9.1
   with:
     base-url: http://localhost:3000
 ```
