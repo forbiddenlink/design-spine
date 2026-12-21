@@ -96,7 +96,11 @@ export function buildReport(dir: string, run: RunRecord, review: ReviewFile): st
             : ['Horizontal overflow']
           : []),
         ...(tile.blankRegions?.count ? [`${tile.blankRegions.count} possible blank regions`] : []),
-        ...(tile.redirectedTo ? [`Redirected to ${tile.redirectedTo}`] : []),
+        ...(tile.redirectedTo
+          ? [
+              `Redirected to ${tile.redirectedTo}: if this redirect is expected, point the route at ${tile.redirectedTo} or remove it from the manifest`,
+            ]
+          : []),
         ...(tile.diagnostic ? [`${tile.diagnostic.stage}: ${tile.diagnostic.message}`] : []),
         ...(tile.accessibility?.error ? [`Accessibility scan: ${tile.accessibility.error}`] : []),
         ...(tile.accessibility?.violations ?? []).map(

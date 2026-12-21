@@ -109,6 +109,16 @@ const server = createServer((_req, res) => {
       </script></body></html>`)
     return
   }
+  if (_req.url === '/toast') {
+    // A small fixed toast on a long page (#125): under the 15% viewport threshold, but painted
+    // over product content in a full-page screenshot. The empty toast region has no size.
+    res.end(`<html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0">
+      <main style="height:2400px"><h1>Product</h1></main>
+      <section aria-label="Notifications" style="position:fixed;bottom:0;right:0"></section>
+      <div class="toast" role="status" style="position:fixed;bottom:16px;right:16px;width:220px;height:48px;background:#333;color:#fff"><span style="position:fixed">Welcome!</span></div>
+      </body></html>`)
+    return
+  }
   if (_req.url === '/prefetch-abort') {
     res.end(`<html><body><h1>Prefetch</h1><script>
       for (const [path, headers] of [['/slow-prefetch', {'Next-Router-Prefetch': '1'}], ['/slow-rsc', {RSC: '1'}], ['/slow-plain', {}]]) {
@@ -352,6 +362,27 @@ it('warns about large fixed overlays but not slim top headers, without flagging 
   expect(plain?.warnings?.some((w) => w.includes('overlay'))).toBeFalsy()
   // A warning alone never flags a tile: same verdict as the overlay-free page.
   expect(overlay && isFlagged(overlay)).toBe(plain && isFlagged(plain))
+}, 60000)
+
+it('warns once about a small fixed toast that covers content in a full-page screenshot', async () => {
+  const result = await runCapture({
+    root,
+    baseUrl: base,
+    concurrency: 1,
+    manifest: {
+      baseUrl: base,
+      viewports: [390],
+      themes: { light: 'light', dark: 'dark', method: 'media' },
+      routes: [{ path: '/toast', states: [{ name: 'ideal' }] }],
+    },
+  })
+  for (const tile of result.run.tiles) {
+    expect(tile.error).toBeUndefined()
+    expect(tile.warnings?.filter((w) => w.startsWith('Fixed'))).toEqual([
+      'Fixed element is painted over page content in full-page screenshots: div.toast[role=status] "Welcome!". Dismiss it with initScripts or a steps click, or mask it.',
+    ])
+    expect(isFlagged(tile)).toBe(false)
+  }
 }, 60000)
 
 it('hides framework dev toolbars so dev and production captures match', async () => {

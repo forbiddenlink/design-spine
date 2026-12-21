@@ -41,12 +41,24 @@ export const guard =
   }
 
 /** The `scripts` of the project's package.json, or undefined when it is missing or unreadable. */
-export function packageScripts(): Record<string, unknown> | undefined {
+function packageJson(): Record<string, unknown> | undefined {
   const file = join(root, 'package.json')
   if (!existsSync(file)) return undefined
   try {
-    return JSON.parse(readFileSync(file, 'utf8'))?.scripts
+    return JSON.parse(readFileSync(file, 'utf8'))
   } catch {
     return undefined
   }
+}
+
+export function packageScripts(): Record<string, unknown> | undefined {
+  return packageJson()?.scripts as Record<string, unknown> | undefined
+}
+
+/** True when package.json lists the dependency in dependencies or devDependencies. */
+export function hasDependency(name: string): boolean {
+  const pkg = packageJson()
+  return [pkg?.dependencies, pkg?.devDependencies].some(
+    (deps) => typeof deps === 'object' && deps !== null && name in deps,
+  )
 }

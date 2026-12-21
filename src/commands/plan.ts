@@ -14,7 +14,7 @@ import {
 } from '../lib/routes.ts'
 import { writeJson } from '../lib/runs.ts'
 import { readSitemap } from '../lib/sitemap.ts'
-import { guard, packageScripts, root } from './shared.ts'
+import { guard, hasDependency, packageScripts, root } from './shared.ts'
 
 export function registerPlan(program: Command): void {
   program
@@ -29,6 +29,10 @@ export function registerPlan(program: Command): void {
     .option('--base <url>', 'base URL (default: http://localhost:3000, or the sitemap origin)')
     .option('--force', 'overwrite an existing manifest')
     .option('--all-states', 'add empty/loading/error/partial todo states to every route')
+    .option(
+      '--static-only',
+      'leave out dynamic routes, which need params before they can be captured',
+    )
     .action(guard(planAction))
 }
 
@@ -40,6 +44,34 @@ export interface PlanOptions {
   base?: string
   force?: boolean
   allStates?: boolean
+  staticOnly?: boolean
+}
+
+/**
+ * One GET to the base URL so a typo or a dead deployment shows up at plan time, not after a
+ * full capture. Plan still writes the manifest: a local dev server may simply not be running yet.
+ */
+export async function baseUrlProblem(
+  base: string,
+  get: (url: string) => Promise<{ status: number }> = (url) =>
+    fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(5000) }),
+): Promise<string | undefined> {
+  try {
+    const response = await get(base)
+    if (response.status >= 400) return `${base} answered HTTP ${response.status}`
+    return undefined
+  } catch (e) {
+    const cause = (e as { cause?: { code?: string } }).cause?.code
+    return `${base} did not answer${cause ? ` (${cause})` : ''}`
+  }
+}
+
+async function warnUnreachable(base: string): Promise<void> {
+  const problem = await baseUrlProblem(base)
+  if (problem)
+    console.warn(
+      `Warning: ${problem}. Start the app (or fix --base) before spine capture; the manifest was written anyway.`,
+    )
 }
 
 export async function planAction(raw: PlanOptions): Promise<void> {
@@ -74,6 +106,7 @@ export async function planAction(raw: PlanOptions): Promise<void> {
       // A sitemap says nothing about how the app stores its theme, so follow the OS setting.
       manifest.themes = { light: 'light', dark: 'dark', method: 'media' }
       writeJson(out, validateManifest(manifest))
+      await warnUnreachable(manifest.baseUrl)
       console.log(`Routes from sitemap (${paths.length}):`)
       for (const path of paths) console.log(`  ${path}`)
       if (found.paths.length > paths.length)
@@ -131,19 +164,30 @@ export async function planAction(raw: PlanOptions): Promise<void> {
     const scanned = {
       ...all,
       static: all.static.filter(isManifestSafeRoute),
-      dynamic: all.dynamic.filter(isManifestSafeRoute),
+      dynamic: o.staticOnly ? [] : all.dynamic.filter(isManifestSafeRoute),
     }
+    const leftOut = o.staticOnly ? all.dynamic.filter(isManifestSafeRoute).length : 0
     const out = resolve(root, o.out)
     if (existsSync(out) && !o.force) throw new Error(`${o.out} exists. Pass --force to overwrite.`)
     const manifest = draftManifest(scanned, o.base, o.allStates)
-    // The localStorage "theme" key is the next-themes default; elsewhere follow the OS setting.
-    if (!isNext) manifest.themes = { light: 'light', dark: 'dark', method: 'media' }
+    // localStorage "theme" is the next-themes default. Without next-themes there is no known
+    // storage key, so follow the OS setting (#126: three of three demo apps needed media).
+    const themeMethod = isNext && hasDependency('next-themes') ? 'localStorage' : 'media'
+    if (themeMethod === 'media') manifest.themes = { light: 'light', dark: 'dark', method: 'media' }
     writeJson(out, manifest)
     console.log(`Read ${sources.join(' and ')} routes.`)
     console.log(`Static routes (${scanned.static.length}):`)
     for (const r of scanned.static) console.log(`  ${r}`)
-    console.log(`Dynamic routes (${scanned.dynamic.length}), need params:`)
-    for (const r of scanned.dynamic) console.log(`  ${r}`)
+    if (leftOut) console.log(`Left out ${leftOut} dynamic routes (--static-only).`)
+    else {
+      console.log(`Dynamic routes (${scanned.dynamic.length}), need params:`)
+      for (const r of scanned.dynamic) console.log(`  ${r}`)
+    }
+    console.log(
+      themeMethod === 'localStorage'
+        ? 'Themes: next-themes found, so dark mode is set through localStorage key "theme".'
+        : 'Themes: following the OS color scheme (themes.method "media").',
+    )
     if (unsafe.length)
       console.warn(
         `Skipped ${unsafe.length} routes containing #, ? or a backslash, which a manifest cannot hold: ${unsafe.join(', ')}`,
@@ -155,7 +199,8 @@ export async function planAction(raw: PlanOptions): Promise<void> {
     console.log(
       o.allStates
         ? `Wrote ${o.out}. Every route has empty/loading/error/partial states as todo:true; seed them, then drop the flag.`
-        : `Wrote ${o.out}. Static routes have ideal only (plus loading/error where a loading or error file exists); dynamic routes need params and have todo states. Pass --all-states to add empty/loading/error/partial todo states to every route.`,
+        : `Wrote ${o.out}. Static routes have ideal only (plus loading/error where a loading or error file exists); dynamic routes need params and have todo states (--static-only leaves them out). Pass --all-states to add empty/loading/error/partial todo states to every route.`,
     )
+    await warnUnreachable(manifest.baseUrl)
   }
 }
