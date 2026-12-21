@@ -87,6 +87,28 @@ const server = createServer((_req, res) => {
     setTimeout(() => res.end('late'), 1500)
     return
   }
+  if (_req.url === '/ok.png') {
+    res.setHeader('content-type', 'image/png')
+    res.end(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    )
+    return
+  }
+  if (_req.url === '/commerce-abort') {
+    // The Next.js Commerce shape (#124): a Server Action the client cancels after load, and an
+    // image request cancelled when the img switches to its final source and renders.
+    res.end(`<html><body><h1>Commerce</h1><img id="p" src="/slow-image.png" alt=""><script>
+      const control = new AbortController()
+      fetch('/slow-action', { method: 'POST', headers: { 'Next-Action': 'abc123', Accept: 'text/x-component' }, signal: control.signal }).catch(() => {})
+      setTimeout(() => control.abort(), 60)
+      setTimeout(() => { document.getElementById('p').src = '/ok.png' }, 60)
+      setTimeout(() => document.body.dataset.ready = 'yes', 400)
+      </script></body></html>`)
+    return
+  }
   if (_req.url === '/prefetch-abort') {
     res.end(`<html><body><h1>Prefetch</h1><script>
       for (const [path, headers] of [['/slow-prefetch', {'Next-Router-Prefetch': '1'}], ['/slow-rsc', {RSC: '1'}], ['/slow-plain', {}]]) {
@@ -441,6 +463,34 @@ it('ignores a router aborting its own prefetch but still reports other aborted r
     expect(
       tile.requestErrors?.map((error) => [new URL(error.url).pathname, error.failure]),
     ).toEqual([['/slow-plain', 'net::ERR_ABORTED']])
+  }
+}, 60000)
+
+it('warns on a cancelled Server Action and ignores an aborted image that rendered', async () => {
+  const result = await runCapture({
+    root,
+    baseUrl: base,
+    concurrency: 1,
+    manifest: {
+      baseUrl: base,
+      viewports: [390],
+      themes: { light: 'light', dark: 'dark', method: 'media' },
+      routes: [
+        {
+          path: '/commerce-abort',
+          states: [{ name: 'ideal', ready: { selector: 'body[data-ready="yes"]' } }],
+        },
+      ],
+    },
+  })
+  for (const tile of result.run.tiles) {
+    expect(tile.error).toBeUndefined()
+    expect(tile.requestErrors ?? []).toEqual([])
+    expect(tile.brokenImages).toEqual([])
+    expect(tile.warnings).toContain(
+      `Server Action cancelled before it finished: ${base}/slow-action`,
+    )
+    expect(isFlagged(tile)).toBe(false)
   }
 }, 60000)
 

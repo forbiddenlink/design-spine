@@ -429,6 +429,27 @@ export function isAbortedPrefetch(
   }
 }
 
+/**
+ * How capture treats a request that failed with no HTTP status.
+ * - ignore: a cancel users never see (router prefetch), or an aborted image; the DOM check
+ *   (brokenImages) still flags any img that did not load.
+ * - warn: a cancelled Server Action. Not a server failure, but an action that never finished
+ *   can leave state wrong, so review should see it without the tile turning red.
+ * - flag: everything else, including an aborted main document.
+ */
+export function classifyFailedRequest(
+  errorText: string | undefined,
+  url: string,
+  headers: Record<string, string>,
+  resourceType: string,
+): 'ignore' | 'warn' | 'flag' {
+  if (isAbortedPrefetch(errorText, url, headers)) return 'ignore'
+  if (!errorText?.includes('ERR_ABORTED')) return 'flag'
+  if (resourceType === 'image') return 'ignore'
+  if (headers['next-action'] !== undefined) return 'warn'
+  return 'flag'
+}
+
 export function requestFailureCode(errorText?: string): string {
   return errorText?.match(/^net::ERR_[A-Z0-9_]+\b/)?.[0] ?? 'Network request failed'
 }
@@ -626,13 +647,23 @@ async function captureTile(
         requestErrors.length >= 20
       )
         return
-      // A router cancelling its own speculative request is not a defect. Next.js aborts link
-      // prefetches when it has what it needs, which flagged every tile of a healthy app.
-      if (
-        status === undefined &&
-        isAbortedPrefetch(request.failure()?.errorText, request.url(), request.headers())
-      )
-        return
+      // A client cancelling its own request is not a server defect: Next.js aborts link
+      // prefetches and Server Actions, which flagged every tile of healthy apps (#124).
+      if (status === undefined) {
+        const kind = classifyFailedRequest(
+          request.failure()?.errorText,
+          request.url(),
+          request.headers(),
+          request.resourceType(),
+        )
+        if (kind === 'ignore') return
+        if (kind === 'warn') {
+          recordedRequests.add(request)
+          const warning = `Server Action cancelled before it finished: ${safeUrl(request.url()).slice(0, 200)}`
+          if (!tile.warnings?.includes(warning)) tile.warnings = [...(tile.warnings ?? []), warning]
+          return
+        }
+      }
       recordedRequests.add(request)
       requestErrors.push({
         url: safeUrl(request.url()).slice(0, 500),
