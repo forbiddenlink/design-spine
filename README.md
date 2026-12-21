@@ -7,6 +7,7 @@ Design Spine screenshots every route of your Next.js app in every state, width a
 Everything runs on your machine. No account, no upload, no per-snapshot bill.
 
 [![Design Spine MCP server](https://mcprush.com/badge/design-spine-mcp/card.svg)](https://mcprush.com/to/design-spine-mcp?ref=badge)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/forbiddenlink/design-spine)
 
 ![Design Spine contact sheet](docs/images/contact-sheet.png)
 
