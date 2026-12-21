@@ -66,7 +66,7 @@ export function buildHandoff(o: BuildHandoffOptions): HandoffBrief {
       theme: tile.theme,
       ...(tile.browser ? { browser: tile.browser } : {}),
       decision: rejected ? 'reject' : 'pending',
-      screenshot: join(o.dir, tile.file),
+      screenshot: containedPng(o.dir, tile.file) ? join(o.dir, tile.file) : null,
       note: entry?.note ?? '',
       anchor: anchorOf(o.dir, tile, entry?.anchor),
       findings,
@@ -97,7 +97,7 @@ export function renderHandoffMarkdown(brief: HandoffBrief): string {
       `## ${i + 1}. ${t.route} (${t.state}, ${t.viewport}px, ${t.theme}${t.browser && t.browser !== 'chromium' ? `, ${t.browser}` : ''})`,
       '',
       `- Tile: \`${t.id}\` (${t.decision === 'reject' ? 'rejected' : 'pending, flagged by automatic checks'})`,
-      `- Screenshot: \`${t.screenshot}\``,
+      t.screenshot ? `- Screenshot: \`${t.screenshot}\`` : '- Screenshot: missing from the run',
     )
     if (t.baseline) lines.push(`- Baseline: \`${t.baseline}\``)
     if (t.crop) lines.push(`- Crop around the pin: \`${t.crop}\``)

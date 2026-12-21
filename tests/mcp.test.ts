@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -45,6 +54,9 @@ function project(): { root: string; runDir: string } {
     ],
   }
   writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+  for (const t of run.tiles) writeFileSync(join(runDir, t.file), '')
+  mkdirSync(join(runDir, 'diff'))
+  writeFileSync(join(runDir, 'diff/b.png'), '')
   const review: ReviewFile = {
     tiles: {
       a: { decision: 'approve', note: '', updatedAt: '2026-11-01T11:00:00Z' },
@@ -279,7 +291,7 @@ describe('spine_changed_tiles', () => {
       result: 'CHANGED',
       ratio: '0.04000',
       box: { x: 1, y: 2, w: 3, h: 4 },
-      diffImage: '/x/diff/b.png',
+      diffImage: join(runDir, 'diff/b.png'),
     })
     expect(String(out.tiles[0]?.reason)).toMatch(/pixels/i)
   })
@@ -298,5 +310,78 @@ describe('spine_changed_tiles', () => {
     const client = await connect(root)
     await client.callTool({ name: 'spine_changed_tiles', arguments: {} })
     expect(snapshot(root)).toEqual(before)
+  })
+})
+
+describe('untrusted run data', () => {
+  it('refuses a run path outside .design-spine/runs', async () => {
+    const { root } = project()
+    const client = await connect(root)
+    for (const run of ['/tmp', '../run-1', 'run-1/../../x']) {
+      const r = await client.callTool({ name: 'spine_changed_tiles', arguments: { run } })
+      expect(r.isError).toBe(true)
+      expect(JSON.stringify(r.content)).toContain('run id')
+    }
+  })
+
+  it('accepts a run id', async () => {
+    const { root, runDir } = project()
+    writeFileSync(join(runDir, 'diff.json'), JSON.stringify({ rows: [] }))
+    const client = await connect(root)
+    const out = json<{ runId: string }>(
+      await client.callTool({ name: 'spine_changed_tiles', arguments: { run: 'run-1' } }),
+    )
+    expect(out.runId).toBe('run-1')
+  })
+
+  it('returns null for a screenshot that is missing or links outside the run', async () => {
+    const { root, runDir } = project()
+    const outside = mkdtempSync(join(tmpdir(), 'spine-mcp-outside-'))
+    writeFileSync(join(outside, 'secret.png'), '')
+    rmSync(join(runDir, 'a.png'))
+    rmSync(join(runDir, 'c.png'))
+    symlinkSync(join(outside, 'secret.png'), join(runDir, 'c.png'))
+    const client = await connect(root)
+    const rows = json<{ id: string; imagePath: string | null }[]>(
+      await client.callTool({ name: 'spine_list_tiles', arguments: {} }),
+    )
+    expect(rows.find((r) => r.id === 'a')?.imagePath).toBeNull()
+    expect(rows.find((r) => r.id === 'c')?.imagePath).toBeNull()
+    expect(rows.find((r) => r.id === 'b')?.imagePath).toBe(join(runDir, 'b.png'))
+  })
+
+  it('returns null for a diff image path diff.json points elsewhere', async () => {
+    const { root, runDir } = project()
+    const rows = [{ id: 'b', result: 'CHANGED', ratio: '0.1', diffImage: '/etc/passwd' }]
+    writeFileSync(join(runDir, 'diff.json'), JSON.stringify({ rows }))
+    const client = await connect(root)
+    const out = json<{ tiles: { diffImage: string | null }[] }>(
+      await client.callTool({ name: 'spine_changed_tiles', arguments: {} }),
+    )
+    expect(out.tiles[0]?.diffImage).toBeNull()
+  })
+
+  it('caps page-controlled finding text', async () => {
+    const { root, runDir } = project()
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')) as RunRecord
+    const b = run.tiles[1] as Tile
+    b.redirectedTo = `/${'x'.repeat(5000)}`
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+    const client = await connect(root)
+    const brief = json<HandoffBrief>(
+      await client.callTool({ name: 'spine_rejections', arguments: {} }),
+    )
+    for (const f of brief.tiles[0]?.findings ?? []) expect(f.length).toBeLessThanOrEqual(301)
+  })
+
+  it('refuses a run.json whose tile id could name a path', async () => {
+    const { root, runDir } = project()
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')) as RunRecord
+    ;(run.tiles[0] as Tile).id = '../../out/x'
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+    const client = await connect(root)
+    const r = await client.callTool({ name: 'spine_status', arguments: {} })
+    expect(r.isError).toBe(true)
+    expect(JSON.stringify(r.content)).toContain('Invalid tile')
   })
 })

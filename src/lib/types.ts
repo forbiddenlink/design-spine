@@ -230,7 +230,7 @@ export interface HandoffTile {
   /** `reject` is a reviewer's decision; `pending` is an undecided tile with automatic findings. */
   decision: 'reject' | 'pending'
   /** Absolute path of the captured screenshot. */
-  screenshot: string
+  screenshot: string | null
   note: string
   anchor: HandoffAnchor | null
   findings: string[]

@@ -24,7 +24,7 @@ interface HandoffOptions {
 /** Write one cropped PNG per tile with a fresh anchor; stale or missing anchors get no crop. */
 function writeCrops(dir: string, brief: HandoffBrief, cropDir: string, force: boolean): void {
   for (const t of brief.tiles) {
-    if (!t.anchor || t.anchor.stale) continue
+    if (!t.anchor || t.anchor.stale || !t.screenshot) continue
     const source = containedPng(dir, basename(t.screenshot))
     if (!source) continue
     mkdirSync(cropDir, { recursive: true })

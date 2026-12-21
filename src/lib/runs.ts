@@ -14,7 +14,7 @@ import {
 } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import { sha256 } from './hash.ts'
-import { runIdFromDate } from './names.ts'
+import { BROWSERS, runIdFromDate } from './names.ts'
 import type { CritiqueFile, ReviewFile, RunRecord, Tile } from './types.ts'
 
 export const spineDir = (root: string): string => join(root, '.design-spine')
@@ -159,6 +159,15 @@ export const loadRun = (dir: string): RunRecord => {
     // Tile files are joined onto run and baseline dirs; only plain capture names are allowed.
     if (typeof tile.file !== 'string' || !/^[A-Za-z0-9[\]._-]+\.png$/.test(tile.file))
       throw new Error(`Invalid tile file in ${join(dir, 'run.json')}: ${String(tile.file)}`)
+    // A merged or downloaded run.json is input: ids become file names and browsers pick engines.
+    if (
+      !isPlainObject(tile) ||
+      // Ids name crop files and review keys, so they share the capture-name alphabet (no `/`).
+      typeof tile.id !== 'string' ||
+      !/^[A-Za-z0-9[\]._-]+$/.test(tile.id) ||
+      (tile.browser !== undefined && !BROWSERS.includes(tile.browser))
+    )
+      throw new Error(`Invalid tile ${String(tile.id)} in ${join(dir, 'run.json')}`)
   }
   return r
 }

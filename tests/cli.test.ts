@@ -799,7 +799,7 @@ it('diff --summary appends a Markdown summary and keeps the exit code', () => {
   writeFileSync(join(baselines, 'sum.png'), image(255))
   writeFileSync(
     join(dir, 'run.json'),
-    JSON.stringify({ id: 'summary', tiles: [{ id: 'a|<b>', file: 'sum.png' }] }),
+    JSON.stringify({ id: 'summary', tiles: [{ id: 'sum', file: 'sum.png' }] }),
   )
   const file = join(root, 'step-summary.md')
   writeFileSync(file, 'existing\n')
@@ -808,7 +808,7 @@ it('diff --summary appends a Markdown summary and keeps the exit code', () => {
   const text = readFileSync(file, 'utf8')
   expect(text.startsWith('existing\n<!-- design-spine -->')).toBe(true)
   expect(text).toContain('## Design Spine: failed')
-  expect(text).toContain('| a\\|&lt;b&gt; | CHANGED |')
+  expect(text).toContain('| sum | CHANGED |')
 })
 
 it('diff writes diff images only for tiles with changed pixels', () => {
