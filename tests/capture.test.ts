@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   assertReachable,
+  classifyFailedRequest,
   isAbortedPrefetch,
   markUnappliedDarkTheme,
   planJobs,
@@ -229,5 +230,25 @@ describe('isAbortedPrefetch', () => {
       }),
     ).toBe(false)
     expect(isAbortedPrefetch(undefined, 'https://example.com/a?_rsc=1', {})).toBe(false)
+  })
+})
+
+describe('classifyFailedRequest', () => {
+  const aborted = 'net::ERR_ABORTED'
+  const url = 'https://example.com/product'
+  it('warns on a cancelled Server Action', () => {
+    expect(classifyFailedRequest(aborted, url, { 'next-action': 'abc' }, 'fetch')).toBe('warn')
+  })
+  it('ignores router prefetches and aborted images', () => {
+    expect(classifyFailedRequest(aborted, url, { rsc: '1' }, 'fetch')).toBe('ignore')
+    expect(classifyFailedRequest(aborted, `${url}/_next/image?w=64`, {}, 'image')).toBe('ignore')
+  })
+  it('flags other aborts and every non-abort failure', () => {
+    expect(classifyFailedRequest(aborted, url, {}, 'fetch')).toBe('flag')
+    expect(classifyFailedRequest(aborted, url, {}, 'document')).toBe('flag')
+    expect(
+      classifyFailedRequest('net::ERR_NAME_NOT_RESOLVED', url, { 'next-action': 'abc' }, 'fetch'),
+    ).toBe('flag')
+    expect(classifyFailedRequest('net::ERR_FAILED', url, {}, 'image')).toBe('flag')
   })
 })
