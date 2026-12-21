@@ -801,6 +801,7 @@ function renderTile(t) {
     const boxes = [
       ...(t.overflowOffenders || []).map((o) => ({ ...o.box, kind: 'overflow' })),
       ...(t.blankRegions?.boxes || []).map((b) => ({ ...b, kind: 'blank' })),
+      ...(t.flake?.region ? [{ ...t.flake.region, kind: 'flake' }] : []),
     ].filter((b) => [b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0)
     if (boxes.length) {
       const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -1449,6 +1450,15 @@ function updateRegions() {
           kind: 'blank',
           label: `Possible blank region ${index + 1}`,
         })),
+        ...(tile?.flake?.region && valid(tile.flake.region)
+          ? [
+              {
+                ...tile.flake.region,
+                kind: 'flake',
+                label: `Kept changing between ${tile.flake.attempts} attempts`,
+              },
+            ]
+          : []),
       ]
     : []
   $('.diagnostic-controls').hidden = !boxes.length
@@ -1670,6 +1680,18 @@ function updateViewer() {
   const found = flags(tile)
   for (const text of found) findings.append(el('li', 'badge', text))
   for (const text of tile.warnings || []) findings.append(el('li', 'badge warn', text))
+  // A different OS or browser renders fonts and antialiasing differently, so every tile drifts.
+  if (
+    comparison.provenance === 'incompatible' &&
+    ['changed', 'subtle', 'size-changed'].includes(comparison.status)
+  )
+    findings.append(
+      el(
+        'li',
+        'badge warn',
+        'The baseline came from a different OS, browser or capture policy, so text and edges can render differently. Capture both with --docker before trusting this diff.',
+      ),
+    )
   if (tile.textClipped?.length)
     findings.append(
       el(
