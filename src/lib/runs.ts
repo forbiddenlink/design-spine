@@ -156,12 +156,12 @@ export const loadRun = (dir: string): RunRecord => {
     throw new Error(`Invalid ${path}. Preserve the file and repair or remove it, then retry.`)
   r.tiles ??= []
   for (const tile of r.tiles) {
+    if (!isPlainObject(tile)) throw new Error(`Invalid tile in ${join(dir, 'run.json')}`)
     // Tile files are joined onto run and baseline dirs; only plain capture names are allowed.
     if (typeof tile.file !== 'string' || !/^[A-Za-z0-9[\]._-]+\.png$/.test(tile.file))
       throw new Error(`Invalid tile file in ${join(dir, 'run.json')}: ${String(tile.file)}`)
     // A merged or downloaded run.json is input: ids become file names and browsers pick engines.
     if (
-      !isPlainObject(tile) ||
       // Ids name crop files and review keys, so they share the capture-name alphabet (no `/`).
       typeof tile.id !== 'string' ||
       !/^[A-Za-z0-9[\]._-]+$/.test(tile.id) ||

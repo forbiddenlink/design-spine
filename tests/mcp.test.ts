@@ -374,6 +374,34 @@ describe('untrusted run data', () => {
     for (const f of brief.tiles[0]?.findings ?? []) expect(f.length).toBeLessThanOrEqual(301)
   })
 
+  it('caps route, state and note in spine_list_tiles', async () => {
+    const { root, runDir } = project()
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')) as RunRecord
+    ;(run.tiles[0] as Tile).route = `/${'r'.repeat(5000)}`
+    ;(run.tiles[0] as Tile).state = 's'.repeat(5000)
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+    const review = JSON.parse(readFileSync(join(runDir, 'review.json'), 'utf8')) as ReviewFile
+    ;(review.tiles.a as { note: string }).note = 'n'.repeat(5000)
+    writeFileSync(join(runDir, 'review.json'), JSON.stringify(review))
+    const client = await connect(root)
+    const rows = json<{ id: string; route: string; state: string; note: string }[]>(
+      await client.callTool({ name: 'spine_list_tiles', arguments: {} }),
+    )
+    const a = rows.find((r) => r.id === 'a')
+    for (const s of [a?.route, a?.state, a?.note]) expect(s?.length).toBeLessThanOrEqual(301)
+  })
+
+  it('refuses a run.json with a null tile', async () => {
+    const { root, runDir } = project()
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    run.tiles.push(null)
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify(run))
+    const client = await connect(root)
+    const r = await client.callTool({ name: 'spine_status', arguments: {} })
+    expect(r.isError).toBe(true)
+    expect(JSON.stringify(r.content)).toContain('Invalid tile')
+  })
+
   it('refuses a run.json whose tile id could name a path', async () => {
     const { root, runDir } = project()
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')) as RunRecord

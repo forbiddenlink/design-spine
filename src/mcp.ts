@@ -67,15 +67,15 @@ export function spineListTiles(root: string, status?: TileStatus) {
   return run.tiles
     .map((t) => ({
       id: t.id,
-      route: t.route,
-      state: t.state,
+      route: clamp(t.route),
+      state: clamp(t.state),
       viewport: t.viewport,
       theme: t.theme,
       ...(t.browser && t.browser !== 'chromium' ? { browser: t.browser } : {}),
       imagePath: containedPng(dir, t.file) ? join(dir, t.file) : null,
       imageHash: t.imageHash ?? null,
       status: statusOf(review, t.id),
-      note: review.tiles[t.id]?.note ?? '',
+      note: clamp(review.tiles[t.id]?.note ?? ''),
       anchor: anchorOf(dir, t, review.tiles[t.id]?.anchor),
     }))
     .filter((row) => !status || row.status === status)
@@ -91,6 +91,7 @@ export function spineRejections(root: string, includeFlagged = false) {
       ...t,
       route: clamp(t.route),
       state: clamp(t.state),
+      note: clamp(t.note),
       findings: t.findings.map(clamp),
     })),
   }
