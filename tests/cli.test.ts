@@ -455,7 +455,28 @@ describe('first-run ergonomics', () => {
     expect(result.text).toContain('Read Next.js App Router and Next.js Pages Router routes.')
     const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
     expect(manifest.routes.map((r: { path: string }) => r.path)).toEqual(['/', '/legacy'])
-    expect(manifest.themes.method).toBe('localStorage')
+    expect(manifest.themes.method).toBe('media')
+    expect(result.text).toContain('following the OS color scheme')
+  })
+  it('plan uses the next-themes localStorage key only when next-themes is installed', () => {
+    const dir = project({
+      'package.json': JSON.stringify({ dependencies: { next: '16.0.0', 'next-themes': '0.4.6' } }),
+      'app/page.tsx': page,
+    })
+    const result = command(['plan'], dir)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('next-themes found')
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.themes).toMatchObject({ method: 'localStorage', key: 'theme' })
+  })
+  it('plan --static-only leaves out dynamic routes and warns when the base URL does not answer', () => {
+    const dir = project({ 'app/page.tsx': page, 'app/posts/[id]/page.tsx': page })
+    const result = command(['plan', '--static-only', '--base', 'http://127.0.0.1:9'], dir)
+    expect(result.status).toBe(0)
+    expect(result.text).toContain('Left out 1 dynamic routes (--static-only).')
+    expect(result.text).toContain('http://127.0.0.1:9 did not answer')
+    const manifest = JSON.parse(readFileSync(join(dir, 'design-spine.json'), 'utf8'))
+    expect(manifest.routes.map((r: { path: string }) => r.path)).toEqual(['/'])
   })
   it('plan reads SvelteKit routes, follows the OS theme and uses the Vite port', () => {
     const dir = project({
