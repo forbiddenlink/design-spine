@@ -20,12 +20,14 @@ import {
   setLatest,
   writeJson,
 } from './runs.ts'
+import { assignShards, OTHER_SHARD } from './shard.ts'
 import type {
   Box,
   CoverageEntry,
   Manifest,
   Provenance,
   RunRecord,
+  ShardInfo,
   StateDef,
   StressKind,
   Tile,
@@ -900,6 +902,8 @@ export interface CaptureOptions {
   /** Written to run.json instead of baseUrl when the capture reaches the app by another name. */
   recordedBaseUrl?: string
   routes?: string[]
+  /** Capture only this slice of the planned tiles; see assignShards. */
+  shard?: ShardInfo
   concurrency: number
   log?: (s: string) => void
 }
@@ -930,13 +934,35 @@ export async function assertReachable(baseUrl: string, timeoutMs = 10000): Promi
   }
 }
 
+/** Keep this shard's jobs; tiles of other shards stay in coverage as `filtered`, not failed. */
+function applyShard(
+  all: CaptureJob[],
+  coverage: CoverageEntry[],
+  shard?: ShardInfo,
+): { jobs: CaptureJob[]; shardCoverage: CoverageEntry[] } {
+  if (!shard) return { jobs: all, shardCoverage: coverage }
+  const owners = assignShards(all, shard.total)
+  const jobs = all.filter((_, i) => owners[i] === shard.index)
+  const mine = new Set(jobs.map((j) => tileId(j.route, j.state.name, j.viewport, j.theme)))
+  return {
+    jobs,
+    shardCoverage: coverage.map((entry) =>
+      entry.outcome === 'planned' && !mine.has(entry.id)
+        ? { ...entry, outcome: 'filtered', reason: OTHER_SHARD }
+        : entry,
+    ),
+  }
+}
+
 export async function runCapture(
   opts: CaptureOptions,
 ): Promise<{ run: RunRecord; dir: string; skipped: string[] }> {
   const manifest = validateManifest({ ...opts.manifest, baseUrl: opts.baseUrl }, opts.root)
-  const { jobs, skipped, coverage } = planJobs(manifest, opts.routes)
-  if (!jobs.length)
+  const planned = planJobs(manifest, opts.routes)
+  const { skipped, coverage } = planned
+  if (!planned.jobs.length)
     throw new Error('No capturable tiles (all states are todo, or routes filter matched nothing).')
+  const { jobs, shardCoverage } = applyShard(planned.jobs, coverage, opts.shard)
   await assertReachable(manifest.baseUrl)
   const previous = previousReviewed(opts.root)
   const startedAt = new Date()
@@ -970,7 +996,8 @@ export async function runCapture(
     baseUrl: redactUrls(opts.recordedBaseUrl ?? manifest.baseUrl),
     tiles,
     ...(manifest.themes.only ? { themesOnly: manifest.themes.only } : {}),
-    coverage: coverage.map((entry) => {
+    ...(opts.shard ? { shard: opts.shard } : {}),
+    coverage: shardCoverage.map((entry) => {
       if (entry.outcome !== 'planned') return entry
       const tile = tiles.find((t) => t.id === entry.id)
       return { ...entry, outcome: tile && !tile.error ? 'captured' : 'failed', reason: tile?.error }
@@ -991,7 +1018,7 @@ export async function runCapture(
 }
 
 /** The latest run's tiles and decisions, or null when there is none or its files are unreadable. */
-function previousReviewed(
+export function previousReviewed(
   root: string,
 ): { id: string; tiles: Tile[]; review: ReturnType<typeof loadReview> } | null {
   try {

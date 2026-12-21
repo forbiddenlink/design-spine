@@ -1,0 +1,67 @@
+# Copy to .github/workflows/design-spine-shard.yml in your app's repository.
+#
+# Splits one capture across four runners, then merges the shards into one run and compares it
+# with your approved baselines. Each shard captures in the same pinned Linux image the
+# baselines came from (--docker), so results match an unsharded capture.
+#
+# Needs a design-spine release that includes `spine capture --shard` and `spine merge`;
+# set SPINE_VERSION below to that release.
+name: Design Spine (sharded)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SPINE_VERSION: "0.9.0"
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Replace with the commands that build and start your app.
+      - run: npm ci && npm run build && (npm start &) && npx wait-on http://localhost:3000
+      - run: npm install -g --ignore-scripts "design-spine@$SPINE_VERSION"
+      # The shard count here must match the matrix above.
+      - run: spine capture --docker --base http://localhost:3000 --shard "${{ matrix.shard }}/4"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: design-spine-shard-${{ matrix.shard }}
+          path: .design-spine/runs
+          if-no-files-found: error
+
+  compare:
+    needs: capture
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm install -g --ignore-scripts "design-spine@$SPINE_VERSION"
+      # Each artifact lands in its own folder: shards/design-spine-shard-<n>/<run id>/.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: design-spine-shard-*
+          path: shards
+      - run: spine merge shards/*/*
+      - run: spine diff --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: design-spine-run
+          path: .design-spine/runs

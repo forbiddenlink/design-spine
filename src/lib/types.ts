@@ -170,6 +170,14 @@ export interface RunRecord {
   /** Set when the manifest captured one theme; baselines of the other theme are not orphans. */
   themesOnly?: 'light' | 'dark'
   provenance?: Provenance
+  /** Set on a run made with `--shard`; `spine merge` removes it. Other shards' tiles are `filtered`. */
+  shard?: ShardInfo
+}
+
+/** Position of a run in a sharded capture; `index` is 1-based. */
+export interface ShardInfo {
+  index: number
+  total: number
 }
 
 export type Decision = 'approve' | 'reject'

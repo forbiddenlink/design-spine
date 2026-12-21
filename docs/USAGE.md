@@ -32,7 +32,8 @@ spine prune --keep 5                        # delete old runs; baselines and lat
 | `plan [--app dir] [--sitemap url] [--limit 200] [--base url] [--out file] [--force] [--all-states]` | With `--sitemap`, routes come from a sitemap.xml instead of `app/`, so any framework works: only URLs on the sitemap's own host are kept (`www.` ignored), entries with a query string are skipped, one level of sitemap index is followed, `baseUrl` defaults to the sitemap origin and `themes.method` is `media`. Every route gets the ideal state only. Without `--sitemap`: Route groups drop out of URLs. Dynamic routes get `params` placeholders and a `todo` ideal. A static route gets `loading` and `error` states when a `loading` or `error` file sits beside its page or in any ancestor segment, since those boundaries wrap every page below them. When `app/not-found` exists, `plan` adds a route at `/design-spine-missing-page` with a `not-found` state and `expectStatus: 404`, so the 404 page is captured and its status is not flagged. `--all-states` adds `empty`, `loading`, `error` and `partial` todo states to every route. New manifests start with `capture.animations: "disabled"` and `capture.stabilityAttempts: 3` so motion and late-settling pages do not show up as false changes; existing manifests are unchanged. Routes whose path contains `#`, `?` or a backslash cannot be written into a manifest, so `plan` skips them and prints a warning naming each one. Symlinked directories are not followed. |
 | `doctor [--manifest f]` | Offline validation, session-file existence and coverage inventory. Exit 1 for unfinished/no capturable states, 2 for invalid configuration. |
 | `report [--run latest] [--out review.html]` | Self-contained HTML with original screenshots, saved notes, coverage and capture findings. Refuses to overwrite an existing output file. |
-| `capture --base url [--manifest f] [--routes /a,/b] [--concurrency n] [--docker] [--start "npm start"] [--start-timeout 120]` | `--start` runs the command through your shell, waits up to `--start-timeout` seconds for the base URL to answer, captures, then stops the command's whole process group; if the command exits first, the last lines of its output are shown. Checks that something answers at the base URL before launching a browser; if nothing does it exits 2 without creating a run, so a stopped dev server never replaces `latest`. Concurrency defaults to the CPU core count, clamped to 4..8 (capture mostly waits, so workers can exceed cores). Prints each flagged tile with its reasons. `--docker` captures inside a pinned Linux x64 Playwright image; see Matching CI baselines. Skips `todo` states. Reduced motion on. Scrolls in viewport steps so lazy content renders. Updates `.design-spine/latest`. Exits 1 when any tile fails to capture; the run stays reviewable. |
+| `capture --base url [--manifest f] [--routes /a,/b] [--shard i/n] [--concurrency n] [--docker] [--start "npm start"] [--start-timeout 120]` | `--start` runs the command through your shell, waits up to `--start-timeout` seconds for the base URL to answer, captures, then stops the command's whole process group; if the command exits first, the last lines of its output are shown. Checks that something answers at the base URL before launching a browser; if nothing does it exits 2 without creating a run, so a stopped dev server never replaces `latest`. Concurrency defaults to the CPU core count, clamped to 4..8 (capture mostly waits, so workers can exceed cores). Prints each flagged tile with its reasons. `--docker` captures inside a pinned Linux x64 Playwright image; see Matching CI baselines. Skips `todo` states. Reduced motion on. Scrolls in viewport steps so lazy content renders. Updates `.design-spine/latest`. Exits 1 when any tile fails to capture; the run stays reviewable. |
+| `merge <runDir...>` | Combines the runs from `capture --shard` into one new run and makes it `latest`, so `diff`, `review`, `report` and `approve` work on it as on an unsharded run. It copies every screenshot and aria snapshot, keeps the shards' coverage and shared provenance, and carries review decisions from the previous latest run for unchanged screenshots. It refuses to merge when a shard is missing or given twice, when shards disagree on the shard total, manifest, browser, platform or capture policy, when they planned different tiles, or when two shards hold the same tile. See Sharding in CI. |
 | `review [--run latest] [--port 4747]` | Keys: `j`/`k` move, `a` approve, `r` reject, `u` undo the last decision, `Enter` zoom. The "Contact sheet" toggle (with the filters) switches to dense film strips and is remembered in the browser; keys and decisions work the same. Writes `review.json`. Approving a flagged tile needs a note saying why its findings are acceptable; the UI opens the note, and the server answers 422 without one. Filters and search are kept in the URL. The Groups filter lists changed tiles that share one change, so a header restyle across 30 pages is one card: tiles group only when viewport, theme, changed-area box, size of change and the coarse pattern of changed pixels inside that box all match; anything doubtful stays ungrouped. "Approve group" lists every member, asks you to confirm, then saves one ordinary decision per member (each can be undone alone); any member can be opened first. |
 | `critique [--run] [--only-flagged] [--only-changed] [--limit N] [--model sonnet] [--claude-bin claude] [--timeout 300]` | Claude models only. 2 in parallel. Writes `critique.json`. `--only-changed` sends only the tiles the run's last `spine diff` did not pass, so the cheap pixel diff decides where vision runs. `SPINE_CLAUDE_BIN` also sets the binary. A tile that runs past `--timeout` seconds is killed and recorded as `error`, and `critique` exits 1 when any critiqued tile ends in `error`. Claude gets only the `Read` tool and an allowlisted environment (`PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TERM`, `LANG`, and `LC_*`, `XDG_*`, `ANTHROPIC_*`, `CLAUDE_*`). Claude runs from a temp directory with only your user settings and no MCP servers, so the target repo's hooks and MCP config never load. Route query strings are left out of the prompt. |
 | `approve [--run] [--dry-run]` | Copies approved tiles to baselines atomically and records each baseline's image hash in `baselines/manifest.json`. `--dry-run` lists additions and replacements without writing. Exits 2 without writing if that manifest exists but does not parse or does not have a `tiles` object. |
@@ -104,6 +105,50 @@ The first run builds `design-spine-capture:<playwright version>-bun<bun version>
 - Each capture container is named `design-spine-capture-<pid>-<time>` and labelled with the CLI's process id. Ctrl-C or SIGTERM removes it. If the CLI is killed with SIGKILL, the next `--docker` capture removes the leftover container.
 - On Linux hosts (CI runners) the container shares the host network, so `localhost` works as is. On macOS the app must accept connections from Docker Desktop or OrbStack, which it does when it listens on all interfaces (the Next.js default).
 - Exits 2 when `docker` is not on PATH or the daemon is not running. The manifest must sit inside the project root.
+
+## Sharding in CI
+
+A large manifest can take several minutes on one runner. `spine capture --shard <i>/<n>` captures slice `i` of `n` (1-based), so a matrix of `n` jobs captures in parallel, and `spine merge` joins the results.
+
+Tiles are grouped by route, state and viewport, and each group goes to one shard with both themes together, so the check that warns when a dark capture matches its light twin still works. Groups are dealt out in the order the manifest plans them, so the split is the same on every run and no shard holds more than one group beyond another. A shard whose number is above the group count captures nothing and writes an empty run.
+
+A shard lists tiles that belong to other shards in its coverage as `filtered` with the reason "Captured by another shard", so they never count as failed or missing. The run records `shard: { index, total }`. `spine merge` takes each tile's outcome from the shard that captured it, removes `shard` from the result and writes one ordinary run.
+
+Copy `examples/shard-capture.yml` into `.github/workflows/`. Its shape is:
+
+1. A `capture` job with `matrix.shard: [1, 2, 3, 4]` runs `spine capture --docker --shard "${{ matrix.shard }}/4"` and uploads `.design-spine/runs` as `design-spine-shard-<n>`.
+2. A `compare` job downloads every `design-spine-shard-*` artifact into `shards/`, runs `spine merge shards/*/*`, then `spine diff`.
+
+Keep the shard count in the matrix and in the `--shard` argument the same. Pass the same `--routes` and the same manifest to every shard, because `merge` refuses shards that planned different tiles. The merge job needs your committed baselines, so check out the repository there as well; it does not need the app or a browser.
+
+The Action has no sharding input. The Action captures and compares in one job, and sharding needs a merge between those steps, so the CLI workflow above is the supported route.
+
+### Monorepos
+
+Point the Action's `working-directory` input at the app that holds `design-spine.json`, with one job per app. Each app keeps its own manifest, baselines and `.design-spine/` directory, and `name-suffix` keeps the artifact names apart:
+
+```yaml
+jobs:
+  design-spine:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Replace with the commands that build and start this app (one app per job, port 3000).
+      - run: npm ci && npm run build --workspace ${{ matrix.app }}
+      - uses: forbiddenlink/design-spine@v0.8.0
+        with:
+          working-directory: apps/${{ matrix.app }}
+          base-url: http://localhost:3000
+          name-suffix: ${{ matrix.app }}
+```
+
+With the CLI workflow, run each step with `working-directory: apps/<app>` (or set `defaults.run.working-directory`), and upload `apps/<app>/.design-spine/runs`.
 
 ## Action artifact names in a matrix
 

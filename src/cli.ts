@@ -12,6 +12,7 @@ import { registerImport } from './commands/import.ts'
 import { registerInit } from './commands/init.ts'
 import { registerLint } from './commands/lint.ts'
 import { registerMcp } from './commands/mcp.ts'
+import { registerMerge } from './commands/merge.ts'
 import { registerMotion } from './commands/motion.ts'
 import { registerPlan } from './commands/plan.ts'
 import { registerPrune } from './commands/prune.ts'
@@ -34,6 +35,7 @@ registerPlan(program)
 registerDoctor(program)
 registerDemo(program)
 registerCapture(program)
+registerMerge(program)
 registerReview(program)
 registerApprove(program)
 registerDiff(program)

@@ -121,6 +121,16 @@ describe('run argv', () => {
     expect(
       innerCaptureArgs({ manifest: 'm.json', base: 'b', routes: '/a,/b', concurrency: '1' }),
     ).toContain('/a,/b')
+    const sharded = innerCaptureArgs({
+      manifest: 'm.json',
+      base: 'b',
+      shard: '2/3',
+      concurrency: '1',
+    })
+    expect(sharded.slice(sharded.indexOf('--shard'), sharded.indexOf('--shard') + 2)).toEqual([
+      '--shard',
+      '2/3',
+    ])
   })
   it('runs amd64 with the host mapping, env passthrough and the cli path', () => {
     const argv = dockerRunArgv({
