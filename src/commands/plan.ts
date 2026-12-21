@@ -74,6 +74,17 @@ async function warnUnreachable(base: string): Promise<void> {
     )
 }
 
+/** The `--limit` count and `--out` path for a plan that reads routes from a URL. */
+function limitAndOut(raw: PlanOptions): { limit: number; out: string } {
+  const limit = Number(raw.limit)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 2000)
+    throw new Error('--limit: expected an integer 1–2000')
+  const out = resolve(root, raw.out)
+  if (existsSync(out) && !raw.force)
+    throw new Error(`${raw.out} exists. Pass --force to overwrite.`)
+  return { limit, out }
+}
+
 export async function planAction(raw: PlanOptions): Promise<void> {
   {
     if (raw.sitemap) {
@@ -84,12 +95,7 @@ export async function planAction(raw: PlanOptions): Promise<void> {
         throw new Error('--sitemap: expected a full URL such as https://example.com/sitemap.xml')
       }
       if (!/^https?:$/.test(sitemap.protocol)) throw new Error('--sitemap: expected http or https')
-      const limit = Number(raw.limit)
-      if (!Number.isInteger(limit) || limit < 1 || limit > 2000)
-        throw new Error('--limit: expected an integer 1–2000')
-      const out = resolve(root, raw.out)
-      if (existsSync(out) && !raw.force)
-        throw new Error(`${raw.out} exists. Pass --force to overwrite.`)
+      const { limit, out } = limitAndOut(raw)
       const found = await readSitemap(sitemap.href, async (url) => {
         const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
         if (!response.ok)
