@@ -6,6 +6,7 @@ import { type Browser, type BrowserContext, chromium, type Request } from 'playw
 import { PNG } from 'pngjs'
 import { ariaFileFor } from './aria.ts'
 import { findBlankBoxes, findBlankPage } from './blank.ts'
+import { explainFlake } from './flake.ts'
 import { sha256 } from './hash.ts'
 import { fingerprint, validateManifest } from './manifest.ts'
 import { routeSlug, tileFilename, tileId } from './names.ts'
@@ -386,6 +387,9 @@ function fixedOverlays(): string[] {
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${cls ? `.${cls}` : ''}${role ? `[role=${role}]` : ''}${label ? ` "${label}"` : text ? ` "${text}"` : ''}`
   }
   const hits: { el: Element; r: DOMRect; pct: number; position: string }[] = []
+  // Toasts, chat bubbles and corner badges: too small to cover the viewport, but a full-page
+  // screenshot paints them once at their viewport position, over whatever content is there.
+  const small: { el: Element; pct: number }[] = []
   for (const el of Array.from(document.body.querySelectorAll('*'))) {
     const cs = getComputedStyle(el)
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue
@@ -397,16 +401,31 @@ function fixedOverlays(): string[] {
     const h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0))
     const pct = (w * h) / (vw * vh)
     if (pct >= 0.15) hits.push({ el, r, pct, position: cs.position })
+    // Sticky elements scroll with the page, so only fixed ones land on unrelated content.
+    // Empty toast regions and visually hidden helpers have no paintable size.
+    else if (cs.position === 'fixed' && w >= 24 && h >= 16) small.push({ el, pct })
   }
   hits.sort((a, b) => b.pct - a.pct)
   // Report outermost layers only; a fixed child of a reported layer is the same overlay.
-  return hits
+  const outer = hits
     .filter((h, i) => !hits.slice(0, i).some((o) => o.el.contains(h.el)))
     .slice(0, 3)
-    .map(
+  small.sort((a, b) => b.pct - a.pct)
+  const covered = (el: Element): boolean =>
+    outer.some((o) => o.el.contains(el)) || small.some((o) => o.el !== el && o.el.contains(el))
+  return [
+    ...outer.map(
       (h) =>
         `${h.position === 'sticky' ? 'Sticky' : 'Fixed'} overlay covers ${Math.round(h.pct * 100)}% of viewport: ${sel(h.el)}. Dismiss it with initScripts or a steps click.`,
-    )
+    ),
+    ...small
+      .filter((h) => !covered(h.el))
+      .slice(0, 3)
+      .map(
+        (h) =>
+          `Fixed element is painted over page content in full-page screenshots: ${sel(h.el)}. Dismiss it with initScripts or a steps click, or mask it.`,
+      ),
+  ]
 }
 
 /** A Next.js link prefetch (or RSC fetch) that Chromium cancelled; users never see it. */
@@ -761,6 +780,7 @@ async function captureTile(
     let buf = await screenshot()
     if (manifest.capture?.stabilityAttempts) {
       tile.stability = 'unstable'
+      let previous = buf
       for (let attempt = 1; attempt < manifest.capture.stabilityAttempts; attempt++) {
         await page.waitForTimeout(150)
         const next = await screenshot()
@@ -769,13 +789,21 @@ async function captureTile(
           buf = next
           break
         }
+        previous = buf
         buf = next
       }
-      if (tile.stability === 'unstable')
+      if (tile.stability === 'unstable') {
+        tile.flake = explainFlake(previous, buf, manifest.capture.stabilityAttempts, {
+          animations: manifest.capture.animations,
+          fontsUnsettled: tile.warnings?.some((w) =>
+            w.startsWith('fonts or images did not settle'),
+          ),
+        })
         tile.warnings = [
           ...(tile.warnings ?? []),
-          'Screenshot did not stabilize within the configured attempt budget',
+          `Screenshot did not stabilize within the configured attempt budget. ${tile.flake.hint}`,
         ]
+      }
     }
     writeFileSync(join(outDir, file), buf)
     tile.imageHash = sha256(buf)
