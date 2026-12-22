@@ -26,6 +26,11 @@ Run this after a UI change, before saying the change is done.
    Each failing row has a `box` with the changed area and a `diffImage`. Open the diff image for every `CHANGED` or `subtle` row and decide whether the change was intended. The MCP tool `spine_changed_tiles` returns the same rows.
 7. Optional second opinion, only on what moved or was flagged: `spine critique --only-changed --limit 8` after a diff, or `spine critique --only-flagged --limit 8` without baselines.
 8. Tell the user to run `spine review` and approve or reject the tiles. Do not run `spine approve`, edit `review.json`, or raise a diff threshold to make a gate pass. Approval is the human's record.
+9. After the human rejects tiles, read their notes with `spine handoff --format json` and fix the tiles. Then check whether the same kind of defect was rejected before:
+   ```bash
+   jq -r 'input_filename as $f | .tiles | to_entries[] | select(.value.decision=="reject") | "\($f)\t\(.key)\t\(.value.note)"' .design-spine/runs/*/review.json
+   ```
+   If it was, the design rules are missing something. Propose one rule, one line long, with the two rejections as evidence. Add it to `public/design-system.txt` (or `DESIGN.md` if the repo has no such file) only after the human approves the wording. If a script can test the rule, propose the check as well.
 
 ## Gotchas
 
