@@ -160,7 +160,7 @@ jobs:
           persist-credentials: false
       # Replace with the commands that build and start this app (one app per job, port 3000).
       - run: npm ci && npm run build --workspace ${{ matrix.app }}
-      - uses: forbiddenlink/design-spine@v0.9.1
+      - uses: forbiddenlink/design-spine@v0.10.0
         with:
           working-directory: apps/${{ matrix.app }}
           base-url: http://localhost:3000
@@ -176,7 +176,7 @@ The GitHub Action uploads `design-spine-run` and `design-spine-report.html`. The
 Artifact names must be unique within a workflow run, so two matrix jobs with the defaults collide and the second upload fails. Set the optional `name-suffix` input to a value that differs per job:
 
 ```yaml
-- uses: forbiddenlink/design-spine@v0.9.1
+- uses: forbiddenlink/design-spine@v0.10.0
   with:
     name-suffix: ${{ matrix.os }}
 ```
@@ -192,7 +192,7 @@ permissions:
   contents: read
   statuses: write
 steps:
-  - uses: forbiddenlink/design-spine@v0.9.1
+  - uses: forbiddenlink/design-spine@v0.10.0
     with:
       commit-status: "true"
 ```
