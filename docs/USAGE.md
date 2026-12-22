@@ -71,7 +71,7 @@ Fonts and rendering differ between machines, so a baseline captured on a Mac fai
 
 You need no Docker and no Linux machine. A manually started workflow captures on the runner, and you approve the result locally.
 
-1. Copy `examples/bless-baselines.yml` into `.github/workflows/` and start **Bless baselines** from the Actions tab. It runs the action with `capture-only: "true"`, which captures with `--docker` inside the runner, skips the comparison, the commit status and the pull request comment, and uploads the `design-spine-run` and `design-spine-report` artifacts. The job summary prints the run id and the commands below.
+1. Copy `examples/bless-baselines.yml` into `.github/workflows/` and start **Bless baselines** from the Actions tab. It runs the action with `capture-only: "true"`, which captures with `--docker` inside the runner, skips the comparison, the commit status and the pull request comment, and uploads the `design-spine-run` and `design-spine-report.html` artifacts. The job summary prints the run id and the commands below.
 2. Download `design-spine-run` and unzip it into `.design-spine/runs/`. The directory has no `latest` pointer, so name the run by id.
 3. Review and approve, then commit:
 
@@ -171,7 +171,9 @@ With the CLI workflow, run each step with `working-directory: apps/<app>` (or se
 
 ## Action artifact names in a matrix
 
-The GitHub Action uploads `design-spine-run` and `design-spine-report`. Artifact names must be unique within a workflow run, so two matrix jobs with the defaults collide and the second upload fails. Set the optional `name-suffix` input to a value that differs per job:
+The GitHub Action uploads `design-spine-run` and `design-spine-report.html`. The report is not zipped, so the link in the job summary and pull request comment opens it in the browser. Before 0.10.0 it was a zip named `design-spine-report`; update any script that downloads it by name.
+
+Artifact names must be unique within a workflow run, so two matrix jobs with the defaults collide and the second upload fails. Set the optional `name-suffix` input to a value that differs per job:
 
 ```yaml
 - uses: forbiddenlink/design-spine@v0.9.1
@@ -179,7 +181,7 @@ The GitHub Action uploads `design-spine-run` and `design-spine-report`. Artifact
     name-suffix: ${{ matrix.os }}
 ```
 
-This uploads `design-spine-run-<suffix>` and `design-spine-report-<suffix>`, and the job summary and pull request comment name the suffixed report. An empty suffix (the default) keeps the names unchanged, with no trailing dash. The input arrives in 0.3.0; with a `version` input older than 0.3.0, leave `name-suffix` empty. Use only characters GitHub allows in artifact names (no `"`, `:`, `<`, `>`, `|`, `*`, `?`, `/` or `\`).
+This uploads `design-spine-run-<suffix>` and `design-spine-report-<suffix>.html`, and the job summary and pull request comment link the suffixed report. An empty suffix (the default) keeps the names unchanged, with no trailing dash. The input arrives in 0.3.0; with a `version` input older than 0.3.0, leave `name-suffix` empty. Use only characters GitHub allows in artifact names (no `"`, `:`, `<`, `>`, `|`, `*`, `?`, `/` or `\`).
 
 ## Commit status for branch protection
 

@@ -60,7 +60,7 @@ inputs:
     required: false
     default: 0.9.1
   name-suffix:
-    description: Appended to the artifact names as `design-spine-run-<suffix>` and `design-spine-report-<suffix>`. Set it to a value unique per matrix job, because artifact names must be unique within a workflow run. Empty keeps `design-spine-run` and `design-spine-report`.
+    description: Appended to the artifact names as `design-spine-run-<suffix>` and `design-spine-report-<suffix>.html`. Set it to a value unique per matrix job, because artifact names must be unique within a workflow run. Empty keeps `design-spine-run` and `design-spine-report.html`.
     required: false
     default: ""
 runs:
@@ -119,7 +119,7 @@ runs:
         SPINE_ALLOW_SUBTLE: ${{ inputs.allow-subtle }}
         SPINE_MAX_REGION: ${{ inputs.max-region }}
         SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
-        SPINE_REPORT_ARTIFACT: design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+        SPINE_REPORT_ARTIFACT: design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}.html
         SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
       run: |
         args=(--summary "$SPINE_SUMMARY")
@@ -179,19 +179,14 @@ runs:
           echo "The \`$step\` step did not finish (capture: ${CAPTURE_OUTCOME:-not run}, compare: ${DIFF_OUTCOME:-not run}), so no screens were compared. See that step's log in this run."
           echo
         } > "$SPINE_SUMMARY"
-    - name: Publish job summary
-      if: always()
-      shell: bash
-      env:
-        SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
-      run: |
-        if [ -s "$SPINE_SUMMARY" ]; then cat "$SPINE_SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
     - name: Build report
       if: always()
       continue-on-error: true
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: spine report --out design-spine-report.html --force
+      env:
+        SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
+      run: spine report --out "design-spine-report${SPINE_NAME_SUFFIX:+-$SPINE_NAME_SUFFIX}.html" --force
     - name: Upload captures
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -199,13 +194,34 @@ runs:
         name: design-spine-run${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
         path: ${{ inputs.working-directory }}/.design-spine/runs/
         if-no-files-found: ignore
+    # Not zipped, so the link opens the report in the browser. GitHub then names the artifact after the file.
     - name: Upload report
+      id: report
       if: always()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
-        path: ${{ inputs.working-directory }}/design-spine-report.html
+        path: ${{ inputs.working-directory }}/design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}.html
+        archive: false
         if-no-files-found: ignore
+    - name: Link the report
+      if: always() && steps.report.outputs.artifact-url != ''
+      shell: bash
+      env:
+        SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
+        REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+      run: |
+        [ -s "$SPINE_SUMMARY" ] || exit 0
+        # Replaces the CLI's "download the artifact" line, whichever CLI version wrote it.
+        grep -v '^Full report with screenshots:' "$SPINE_SUMMARY" > "$SPINE_SUMMARY.linked" || true
+        printf '\n[Open the full report with screenshots](%s)\n' "$REPORT_URL" >> "$SPINE_SUMMARY.linked"
+        mv "$SPINE_SUMMARY.linked" "$SPINE_SUMMARY"
+    - name: Publish job summary
+      if: always()
+      shell: bash
+      env:
+        SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
+      run: |
+        if [ -s "$SPINE_SUMMARY" ]; then cat "$SPINE_SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
     - name: Set commit status
       if: always() && inputs.commit-status == 'true' && inputs.capture-only != 'true'
       continue-on-error: true

@@ -50,6 +50,7 @@ jobs:
         run: |
           test -s fixtures/demo-site/design-spine-report.html || { echo "report missing" >&2; exit 1; }
           ls fixtures/demo-site/.design-spine/runs/*/run.json >/dev/null
+          grep -E '^\[Open the full report with screenshots\]\(https://' "$RUNNER_TEMP"/design-spine-summary.*
           [ -n "$PR_NUMBER" ] || exit 0
           count=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
             --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- design-spine -->")))] | length')

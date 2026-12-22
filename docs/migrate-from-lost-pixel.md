@@ -133,7 +133,7 @@ Then:
 3. Capture your baselines with `spine capture --docker`. The action captures in the same pinned Linux image by default, so a baseline approved on your laptop matches CI. See [Matching CI baselines](USAGE.md#matching-ci-baselines).
 4. Optional inputs: `comment: "true"` posts one sticky pull request comment, `commit-status: "true"` posts a `design-spine` status you can require in branch protection, and `allow-new: "true"` reports a captured screen with no baseline as new instead of failing the job.
 
-The job fails when any screen differs from its approved baseline. It uploads two artifacts, `design-spine-run` and `design-spine-report`. A reviewer opens the report, a single offline HTML file, instead of unzipping the run.
+The job fails when any screen differs from its approved baseline. It uploads two artifacts, `design-spine-run` and `design-spine-report.html`. The job summary links the report, one offline HTML file that opens in the browser.
 
 To accept a change in CI, download the run artifact into `.design-spine/runs/`, run `spine review --run <id>`, approve, run `spine approve --run <id>`, and commit the new baselines.
 

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { buildSummary } from '../src/lib/summary.ts'
 
 /** The `run: |` body of one composite step, dedented. */
 function stepScript(name: string): string {
@@ -85,8 +86,8 @@ describe('action artifact names', () => {
 
   it('appends the suffix only when set, to both uploads and the summary link', () => {
     expect(yml).toContain(`name: design-spine-run${suffix}\n`)
-    expect(yml).toContain(`name: design-spine-report${suffix}\n`)
-    expect(yml).toContain(`SPINE_REPORT_ARTIFACT: design-spine-report${suffix}\n`)
+    expect(yml).toContain(`/design-spine-report${suffix}.html\n`)
+    expect(yml).toContain(`SPINE_REPORT_ARTIFACT: design-spine-report${suffix}.html\n`)
     expect(yml).not.toMatch(/name: design-spine-(run|report)\n/)
   })
 })
@@ -95,6 +96,42 @@ it('passes --report-artifact only with a suffix, so an older pinned CLI keeps wo
   const yml = readFileSync('action.yml', 'utf8')
   expect(yml).toContain('if [ -n "$SPINE_NAME_SUFFIX" ]; then args+=(--report-artifact')
   expect(yml).not.toMatch(/args=\([^)]*--report-artifact/)
+})
+
+describe('action report link', () => {
+  const link = (text: string): string => {
+    const summary = join(mkdtempSync(join(root, 'link-')), 'summary.md')
+    writeFileSync(summary, text)
+    const result = spawnSync('bash', ['-eo', 'pipefail', '-c', stepScript('Link the report')], {
+      env: { ...process.env, SPINE_SUMMARY: summary, REPORT_URL: 'https://example.com/a/1' },
+      encoding: 'utf8',
+    })
+    expect(result.status).toBe(0)
+    return readFileSync(summary, 'utf8')
+  }
+
+  it('replaces the download line with a link that opens the report', () => {
+    const out = link(
+      buildSummary({ threshold: 0.002, policy: 'pixels', gateReasons: [], failed: 0, rows: [] }),
+    )
+    expect(out).toContain('[Open the full report with screenshots](https://example.com/a/1)')
+    expect(out).not.toContain('download the')
+    expect(out).toContain('<!-- design-spine -->')
+  })
+
+  it('adds the link to a summary that has no download line', () => {
+    expect(link('## Design Spine: captured\n')).toBe(
+      '## Design Spine: captured\n\n[Open the full report with screenshots](https://example.com/a/1)\n',
+    )
+  })
+
+  it('links before the summary is published and the comment is posted', () => {
+    const yml = readFileSync('action.yml', 'utf8')
+    const at = (name: string) => yml.indexOf(`- name: ${name}\n`)
+    expect(at('Upload report')).toBeLessThan(at('Link the report'))
+    expect(at('Link the report')).toBeLessThan(at('Publish job summary'))
+    expect(at('Publish job summary')).toBeLessThan(at('Comment on pull request'))
+  })
 })
 
 describe('action capture-only mode', () => {
