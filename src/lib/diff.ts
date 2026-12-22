@@ -2,6 +2,13 @@ import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import type { Box, Tile } from './types.ts'
 
+/**
+ * Changed pixels one area may hold before the tile fails, whatever the page ratio. The ratio
+ * alone lets a changed icon pass on a long page. In repeat captures of unchanged screens, noise
+ * left at most 26 such pixels; a clipped 12x23 px outline left 65.
+ */
+export const DEFAULT_MAX_REGION_PIXELS = 30
+
 /** Regions left out of a comparison: masks set at capture plus masks saved with the baseline. */
 export const ignoredBoxes = (tile: Pick<Tile, 'masks'>, approved: Box[] = []): Box[] => [
   ...(tile.masks ?? []).flatMap((mask) => mask.boxes),
@@ -15,6 +22,8 @@ export interface DiffResult {
   exceeds: boolean
   diff?: PNG
   regions?: Box[]
+  /** Pixels in the largest changed area that a one-pixel move does not explain. */
+  largestRegion?: number
   /** Pixels whose RGBA bytes differ at all, after masks. Ignores pixelmatch's perceptual threshold. */
   exactDiffPixels?: number
   /** exactDiffPixels over the image area. */
@@ -33,6 +42,72 @@ function countExact(a: Uint8Array, b: Uint8Array): number {
     if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3])
       n++
   return n
+}
+
+const isChanged = (diff: PNG, i: number): boolean =>
+  diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0
+
+/** Whether the pixel's color lies within the colors around the same spot in the other image. */
+function hasNearbyMatch(
+  from: Uint8Array,
+  to: Uint8Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  tolerance: number,
+): boolean {
+  const i = (y * width + x) * 4
+  for (let channel = 0; channel < 4; channel++) {
+    let low = 255
+    let high = 0
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++)
+      for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+        const value = to[(ny * width + nx) * 4 + channel] ?? 0
+        if (value < low) low = value
+        if (value > high) high = value
+      }
+    const value = from[i + channel] ?? 0
+    if (value < low - tolerance || value > high + tolerance) return false
+  }
+  return true
+}
+
+/**
+ * Size of the largest changed area, in pixels, not counting pixels that a move of up to one pixel
+ * explains. Browsers place text and borders on fractional pixels, so an unchanged label can land
+ * one pixel away in the next capture. A shape that appeared, vanished or changed color has no
+ * match nearby in one of the two images. Changed rows at most 8 unchanged rows apart form one
+ * area, the grouping the review's Changed area uses.
+ */
+function largestChangedRegion(
+  diff: PNG,
+  base: Uint8Array,
+  current: Uint8Array,
+  tolerance: number,
+): number {
+  const { width, height } = diff
+  let largest = 0
+  let area = 0
+  let lastRow = Number.NEGATIVE_INFINITY
+  for (let y = 0; y < height; y++) {
+    let changed = false
+    let row = 0
+    for (let x = 0; x < width; x++) {
+      if (!isChanged(diff, (y * width + x) * 4)) continue
+      changed = true
+      if (
+        !hasNearbyMatch(base, current, width, height, x, y, tolerance) ||
+        !hasNearbyMatch(current, base, width, height, x, y, tolerance)
+      )
+        row++
+    }
+    if (!changed) continue
+    area = y - lastRow <= 9 ? area + row : row
+    lastRow = y
+    largest = Math.max(largest, area)
+  }
+  return largest
 }
 
 /** No resizing: a size mismatch counts as changed. */
@@ -75,6 +150,11 @@ export function compareImages(
   const exactDiffPixels = exceeds ? diffPixels : countExact(baseData, currentData)
   const exactRatio = exactDiffPixels / total
   const subtle = !exceeds && exactRatio > threshold
+  // Above the threshold the tile has already changed, so the size of one area decides nothing.
+  const largestRegion =
+    diffPixels && !exceeds
+      ? largestChangedRegion(diff, baseData, currentData, pixelThreshold * 255)
+      : diffPixels
   // Group nearby changed rows into navigable regions; cap fragmentation at 100 regions.
   if (!withRegions)
     return {
@@ -83,6 +163,7 @@ export function compareImages(
       ratio,
       exceeds,
       diff,
+      largestRegion,
       exactDiffPixels,
       exactRatio,
       subtle,
@@ -94,7 +175,7 @@ export function compareImages(
       let right = -1
       for (let x = 0; x < base.width; x++) {
         const i = (y * base.width + x) * 4
-        if (diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0) {
+        if (isChanged(diff, i)) {
           left = Math.min(left, x)
           right = x
         }
@@ -115,33 +196,11 @@ export function compareImages(
     exceeds,
     diff,
     regions,
+    largestRegion,
     exactDiffPixels,
     exactRatio,
     subtle,
   }
-}
-
-/**
- * Changed pixels in the largest cluster of a pixelmatch diff image. Rows of changes separated by
- * at most 8 unchanged rows form one cluster, the same grouping the review's Changed area uses.
- * A page ratio hides a changed button on a long page; this count does not depend on page size.
- */
-function largestChangedRegion(diff: PNG): number {
-  let largest = 0
-  let current = 0
-  let lastRow = Number.NEGATIVE_INFINITY
-  for (let y = 0; y < diff.height; y++) {
-    let row = 0
-    for (let x = 0; x < diff.width; x++) {
-      const i = (y * diff.width + x) * 4
-      if (diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0) row++
-    }
-    if (!row) continue
-    current = y - lastRow <= 9 ? current + row : row
-    lastRow = y
-    largest = Math.max(largest, current)
-  }
-  return largest
 }
 
 /** Bounding box of the pixels for which `changed(i)` holds, or null when none do. */
@@ -163,11 +222,7 @@ function boundsOf(width: number, height: number, changed: (i: number) => boolean
 
 /** Bounding box of every pixel pixelmatch marked changed in a diff image, or null if none. */
 export function changedBounds(diff: PNG): Box | null {
-  return boundsOf(
-    diff.width,
-    diff.height,
-    (i) => diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0,
-  )
+  return boundsOf(diff.width, diff.height, (i) => isChanged(diff, i))
 }
 
 /**
@@ -195,12 +250,7 @@ export type PixelVerdict = 'size-changed' | 'changed' | 'subtle' | 'unchanged'
  */
 export function pixelVerdict(r: DiffResult, maxRegionPixels?: number): PixelVerdict {
   if (r.sizeMismatch) return 'size-changed'
-  const regionTooLarge =
-    maxRegionPixels !== undefined &&
-    !r.exceeds &&
-    !!r.diff &&
-    r.diffPixels > maxRegionPixels &&
-    largestChangedRegion(r.diff) > maxRegionPixels
+  const regionTooLarge = maxRegionPixels !== undefined && (r.largestRegion ?? 0) > maxRegionPixels
   if (r.exceeds || regionTooLarge) return 'changed'
   return r.subtle ? 'subtle' : 'unchanged'
 }

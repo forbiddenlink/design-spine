@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { changedBounds, compareImages, exactChangedBounds } from '../src/lib/diff.ts'
+import {
+  changedBounds,
+  compareImages,
+  DEFAULT_MAX_REGION_PIXELS,
+  exactChangedBounds,
+  pixelVerdict,
+} from '../src/lib/diff.ts'
 
 function solid(w: number, h: number, v: number): PNG {
   const p = new PNG({ width: w, height: h })
@@ -126,5 +133,48 @@ describe('exactChangedBounds', () => {
     b.data[i] = 101
     expect(exactChangedBounds(a, b)).toEqual({ x: 2, y: 5, w: 1, h: 1 })
     expect(exactChangedBounds(a, a)).toBeNull()
+  })
+})
+
+describe('the default limit on one changed area', () => {
+  // Crops of real captures, placed on a page of the given height. A page ratio of 0.2% passes all three.
+  const verdict = (name: string, height: number): string => {
+    const page = (side: string): PNG => {
+      const png = solid(1280, height, 255)
+      const crop = PNG.sync.read(readFileSync(`tests/fixtures/local-change/${name}-${side}.png`))
+      PNG.bitblt(crop, png, 0, 0, crop.width, crop.height, 100, 300)
+      return png
+    }
+    const r = compareImages(page('before'), page('after'), 0.002)
+    expect(r.exceeds).toBe(false)
+    return pixelVerdict(r, DEFAULT_MAX_REGION_PIXELS)
+  }
+  for (const height of [900, 3000, 12000]) {
+    it(`fails a clipped outline on a ${height} px page`, () => {
+      expect(verdict('clipped-ring', height)).toBe('changed')
+    })
+    it(`passes text that landed one pixel away on a ${height} px page`, () => {
+      expect(verdict('moved-text', height)).toBe('unchanged')
+      expect(verdict('moved-label', height)).toBe('unchanged')
+    })
+  }
+
+  const withBlock = (color: number, x: number, w = 8, h = 8): PNG => {
+    const png = solid(400, 3000, 255)
+    for (let y = 100; y < 100 + h; y++)
+      for (let px = x; px < x + w; px++)
+        png.data.fill(color, (y * 400 + px) * 4, (y * 400 + px) * 4 + 3)
+    return png
+  }
+  const of = (a: PNG, b: PNG): string =>
+    pixelVerdict(compareImages(a, b, 0.002), DEFAULT_MAX_REGION_PIXELS)
+  it('fails an 8 px dot that vanished or changed color', () => {
+    expect(of(withBlock(0, 50), solid(400, 3000, 255))).toBe('changed')
+    expect(of(withBlock(0, 50), withBlock(150, 50))).toBe('changed')
+  })
+  it('fails a hairline that vanished and passes one that moved by a pixel', () => {
+    expect(of(withBlock(0, 50, 1, 60), solid(400, 3000, 255))).toBe('changed')
+    expect(of(withBlock(0, 50, 1, 60), withBlock(0, 51, 1, 60))).toBe('unchanged')
+    expect(of(withBlock(0, 50, 1, 60), withBlock(0, 53, 1, 60))).toBe('changed')
   })
 })

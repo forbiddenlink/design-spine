@@ -1,6 +1,7 @@
 import { appendFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
+import { DEFAULT_MAX_REGION_PIXELS } from '../lib/diff.ts'
 import { diffRun } from '../lib/diff-run.ts'
 import { groupReasons } from '../lib/gate.ts'
 import { resolveRunDir, writeJson } from '../lib/runs.ts'
@@ -14,7 +15,7 @@ interface DiffOptions {
   allowSubtle?: boolean
   strict?: boolean
   allowNew?: boolean
-  maxRegion?: string
+  maxRegion: string
   summary?: string
   reportArtifact?: string
   json?: boolean
@@ -33,7 +34,8 @@ export function registerDiff(program: Command): void {
     )
     .option(
       '--max-region <pixels>',
-      'also fail when one changed area holds more than this many changed pixels, whatever the page ratio',
+      'also fail when one changed area holds more than this many changed pixels, whatever the page ratio; 0 turns it off',
+      String(DEFAULT_MAX_REGION_PIXELS),
     )
     .option(
       '--allow-subtle',
@@ -63,10 +65,8 @@ export function registerDiff(program: Command): void {
       guard(async (o: DiffOptions) => {
         const threshold = numberOption(o.threshold, 'threshold', 0, 1, false)
         const pixelThreshold = numberOption(o.pixelThreshold, 'pixel-threshold', 0, 1, false)
-        const maxRegionPixels =
-          o.maxRegion === undefined
-            ? undefined
-            : numberOption(o.maxRegion, 'max-region', 1, Number.MAX_SAFE_INTEGER, true)
+        const maxRegion = numberOption(o.maxRegion, 'max-region', 0, Number.MAX_SAFE_INTEGER)
+        const maxRegionPixels = maxRegion || undefined
         const dir = resolveRunDir(root, o.run)
         const {
           rows,
@@ -92,7 +92,7 @@ export function registerDiff(program: Command): void {
           console.log(`${'tile'.padEnd(w)}  ${'result'.padEnd(12)}  ratio`)
           for (const r of rows) console.log(`${r.id.padEnd(w)}  ${r.result.padEnd(12)}  ${r.ratio}`)
           console.log(
-            `\n${rows.length} tiles, ${failedComparisons} failed comparisons; threshold ${threshold}`,
+            `\n${rows.length} tiles, ${failedComparisons} failed comparisons; threshold ${threshold}, max region ${maxRegion || 'off'}`,
           )
         }
         const subtle = rows.filter((r) => r.result === 'subtle').length
@@ -113,7 +113,7 @@ export function registerDiff(program: Command): void {
         writeJson(join(dir, 'diff.json'), {
           threshold,
           pixelThreshold,
-          ...(maxRegionPixels !== undefined ? { maxRegionPixels } : {}),
+          maxRegionPixels: maxRegion,
           rows,
           policy,
           gateReasons: reasons,
@@ -125,9 +125,11 @@ export function registerDiff(program: Command): void {
             buildSummary({
               rows,
               threshold,
+              maxRegionPixels,
               policy,
               gateReasons: reasons,
               failed,
+              orphans,
               reportArtifact: o.reportArtifact,
             }),
           )

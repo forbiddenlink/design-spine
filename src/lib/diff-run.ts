@@ -49,7 +49,7 @@ export interface DiffRunOptions {
   strict?: boolean
   /** Report a tile with no baseline as `new` without failing. The default fails it. */
   allowNew?: boolean
-  /** Fail a tile whose largest changed cluster holds more pixels than this, whatever the ratio. */
+  /** Fail a tile whose largest changed area holds more pixels than this, whatever the ratio. */
   maxRegionPixels?: number
 }
 
