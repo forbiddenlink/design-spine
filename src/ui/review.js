@@ -10,6 +10,7 @@ const state = {
   comparisonGeneration: 0,
   comparedAt: null,
   threshold: 0.002,
+  maxRegionPixels: 0,
   onlyChanged: false,
   page: 0,
   pageSize: 48,
@@ -88,6 +89,12 @@ const comparisonLabels = {
   'size-changed': 'Dimensions changed',
   'no-capture': 'Comparison: no capture',
   unavailable: 'Comparison unavailable',
+}
+
+/** The limits a changed screen crossed: a share of the page, or pixels in one area. */
+function limitText() {
+  const area = state.maxRegionPixels ? ` or ${state.maxRegionPixels} px in one area` : ''
+  return `threshold ${(state.threshold * 100).toFixed(2)}%${area}`
 }
 
 /** Why a tile needs a look. The server sends the list (runs.ts flagReasons); this only capitalizes. */
@@ -209,6 +216,7 @@ async function load() {
       throw new Error('This run does not contain valid capture data.')
     state.comparison = data.comparison?.tiles || {}
     state.threshold = data.comparison?.threshold ?? 0.002
+    state.maxRegionPixels = data.comparison?.maxRegionPixels ?? 0
     state.run = data.run
     state.review = data.review?.tiles || {}
     state.critique = data.critique?.tiles || {}
@@ -306,11 +314,10 @@ async function loadComparison(provided) {
     state.comparison = comparison.tiles
     state.groups = Array.isArray(comparison.groups) ? comparison.groups : []
     state.threshold = comparison.threshold
+    state.maxRegionPixels = comparison.maxRegionPixels ?? 0
     state.comparedAt = comparison.comparedAt || null
     $('#comparison-status').textContent =
-      'Comparison ready · threshold ' +
-      (state.threshold * 100).toFixed(2) +
-      '% · Baselines change only through the approve command.'
+      'Comparison ready · ' + limitText() + ' · Baselines change only through the approve command.'
   } catch {
     if (generation !== state.comparisonGeneration) return
     state.comparisonFailed = true
@@ -1694,9 +1701,8 @@ function updateViewer() {
         : 'Current'
   $('#comparison-context').textContent =
     (comparisonLabels[comparison.status] || 'Not compared') +
-    ' · threshold ' +
-    (state.threshold * 100).toFixed(2) +
-    '%' +
+    ' · ' +
+    limitText() +
     (comparison.ratio !== undefined
       ? ` · ${(comparison.ratio * 100).toFixed(3)}% pixels differ`
       : '') +

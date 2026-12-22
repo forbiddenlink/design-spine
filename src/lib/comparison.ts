@@ -44,6 +44,8 @@ export interface ComparisonSnapshot {
   report: {
     comparedAt: string
     threshold: number
+    /** Limit on changed pixels in one area; absent when it is off. */
+    maxRegionPixels?: number
     tiles: Record<string, ComparisonEntry>
     /** Changed tiles that share a change signature; groups of two or more only. */
     groups: CauseGroup[]
@@ -278,6 +280,7 @@ export function* comparisonSteps(
     report: {
       comparedAt: new Date().toISOString(),
       threshold,
+      ...(maxRegion ? { maxRegionPixels: maxRegion } : {}),
       tiles,
       groups: groupByCause(causes),
     },

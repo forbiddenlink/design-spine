@@ -97,3 +97,27 @@ describe('buildSummary', () => {
     expect(buildSummary({ ...base, rows: [] })).toContain('`design-spine-report` artifact')
   })
 })
+
+describe('what the summary says about where and what', () => {
+  it('locates the change and states both limits', () => {
+    const out = buildSummary({
+      ...base,
+      failed: 1,
+      maxRegionPixels: 30,
+      rows: [
+        { id: 'a', result: 'CHANGED', ratio: '0.00006', box: { x: 60, y: 916, w: 12, h: 23 } },
+      ],
+    })
+    expect(out).toContain('| a | CHANGED | 0.00006 | 12x23 px at 60, 916 |')
+    expect(out).toContain('threshold 0.002, or more than 30 changed pixels in one area.')
+  })
+  it('names baselines that nothing checks any more', () => {
+    const out = buildSummary({
+      ...base,
+      rows: [{ id: 'a', result: 'ok', ratio: '0.00000' }],
+      orphans: ['b', 'c', 'd', 'e', 'f', 'g'],
+    })
+    expect(out).toContain('6 approved baselines have no screen in this run')
+    expect(out).toContain('b, c, d, e, f and 1 more.')
+  })
+})

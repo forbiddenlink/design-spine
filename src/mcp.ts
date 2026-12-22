@@ -98,7 +98,7 @@ export function spineRejections(root: string, includeFlagged = false) {
 }
 
 const REASONS: Record<string, string> = {
-  CHANGED: 'pixels differ from the baseline beyond the threshold',
+  CHANGED: 'pixels differ from the baseline beyond the page threshold or the limit for one area',
   subtle: 'a faint change below the per-pixel tolerance, such as a small color shift',
   'size-changed': 'the screenshot size differs from the baseline',
   'structure-changed': 'the accessibility tree changed',
