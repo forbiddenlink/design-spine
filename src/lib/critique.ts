@@ -83,23 +83,45 @@ export function extractThemeBlock(css: string): string | null {
   return css.slice(start)
 }
 
-export function collectDesignRules(root: string, maxChars = 6000): string {
-  const parts: string[] = []
-  for (const f of ['DESIGN.md', '.impeccable.md', 'public/design-system.txt']) {
+/**
+ * The repo's design rules for the critique prompt, shortest and most specific file first, so a long
+ * DESIGN.md cannot push the token list out. `cut` names every source that did not fit whole.
+ */
+export function collectDesignRules(
+  root: string,
+  maxChars = 40_000,
+): { text: string; cut: string[] } {
+  const read = (f: string): string | null => {
     const p = join(root, f)
-    if (existsSync(p)) parts.push(`## ${f}\n${readFileSync(p, 'utf8').trim()}`)
+    return existsSync(p) ? readFileSync(p, 'utf8').trim() : null
   }
+  const sources: { name: string; body: string }[] = []
+  const add = (name: string, body: string | null): void => {
+    if (body) sources.push({ name, body })
+  }
+  add('public/design-system.txt', read('public/design-system.txt'))
+  add('.impeccable.md', read('.impeccable.md'))
   for (const f of ['app/globals.css', 'src/app/globals.css']) {
-    const p = join(root, f)
-    if (!existsSync(p)) continue
-    const block = extractThemeBlock(readFileSync(p, 'utf8'))
+    const block = extractThemeBlock(read(f) ?? '')
     if (block) {
-      parts.push(`## @theme (${f})\n${block}`)
+      add(`@theme (${f})`, block)
       break
     }
   }
-  const all = parts.join('\n\n')
-  return all.length > maxChars ? `${all.slice(0, maxChars)}\n[truncated]` : all
+  add('DESIGN.md', read('DESIGN.md'))
+
+  const parts: string[] = []
+  const cut: string[] = []
+  let left = maxChars
+  for (const { name, body } of sources) {
+    if (body.length > left) cut.push(name)
+    if (left > 0) {
+      const fits = body.length <= left
+      parts.push(`## ${name}\n${fits ? body : `${body.slice(0, left)}\n[truncated]`}`)
+    }
+    left = Math.max(0, left - body.length)
+  }
+  return { text: parts.join('\n\n'), cut }
 }
 
 export function buildPrompt(rules: string, imagePath: string, meta: string): string {

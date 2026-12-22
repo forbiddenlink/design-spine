@@ -22,7 +22,7 @@ export function registerCritique(program: Command): void {
     .option('--timeout <seconds>', 'per-tile limit before claude is killed', '300')
     .option(
       '--repo <dir>',
-      'app repo to read DESIGN.md / .impeccable.md / @theme from (default: cwd)',
+      'app repo to read public/design-system.txt, .impeccable.md, @theme and DESIGN.md from (default: cwd)',
     )
     .action(
       guard(
@@ -48,14 +48,20 @@ export function registerCritique(program: Command): void {
           }
           if (limit !== undefined) tiles = tiles.slice(0, limit)
           if (!tiles.length) return console.log('Nothing to critique.')
+          // Without the app's own design docs the critique called the brand's
+          // closing-quote glyph and the language switcher "stray" defects.
+          const rules = collectDesignRules(o.repo ?? root)
+          if (rules.cut.length) {
+            console.error(
+              `warning: design rules are too long to send whole; cut: ${rules.cut.join(', ')}`,
+            )
+          }
           const f = await runCritique({
             runDir: dir,
             tiles,
             bin: o.claudeBin,
             model: o.model,
-            // Without the app's own design docs the critique called the brand's
-            // closing-quote glyph and the language switcher "stray" defects.
-            rules: collectDesignRules(o.repo ?? root),
+            rules: rules.text,
             timeoutMs: timeoutSeconds * 1000,
             log: console.log,
           })

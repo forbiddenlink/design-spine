@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import { assertClaudeModel, extractThemeBlock, parseCritique } from '../src/lib/critique.ts'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  assertClaudeModel,
+  collectDesignRules,
+  extractThemeBlock,
+  parseCritique,
+} from '../src/lib/critique.ts'
 
 const json =
   '{"verdict":"fix","issues":[{"severity":"high","what":"Empty card","where":"grid, 3rd card"}]}'
@@ -43,5 +51,45 @@ describe('guards and helpers', () => {
       '@import "tailwindcss";\n@theme inline {\n  --color-a: red;\n  --x: { y };\n}\nbody{}'
     expect(extractThemeBlock(css)).toBe('@theme inline {\n  --color-a: red;\n  --x: { y };\n}')
     expect(extractThemeBlock('body{}')).toBeNull()
+  })
+})
+
+describe('collectDesignRules', () => {
+  let repo: string
+  beforeEach(() => {
+    repo = mkdtempSync(join(tmpdir(), 'spine-rules-'))
+    mkdirSync(join(repo, 'public'))
+    mkdirSync(join(repo, 'src/app'), { recursive: true })
+    writeFileSync(join(repo, 'public/design-system.txt'), 'TOKENS')
+    writeFileSync(join(repo, '.impeccable.md'), 'VOICE')
+    writeFileSync(join(repo, 'src/app/globals.css'), '@theme { --color-a: red; }')
+  })
+  afterEach(() => rmSync(repo, { recursive: true, force: true }))
+
+  it('keeps the token list, voice and theme when DESIGN.md is too long, and names what it cut', () => {
+    writeFileSync(join(repo, 'DESIGN.md'), 'x'.repeat(65_000))
+    const { text, cut } = collectDesignRules(repo)
+    expect(text).toContain('TOKENS')
+    expect(text).toContain('VOICE')
+    expect(text).toContain('--color-a: red')
+    expect(text).toContain('[truncated]')
+    expect(text.length).toBeLessThan(41_000)
+    expect(cut).toEqual(['DESIGN.md'])
+  })
+
+  it('cuts nothing when everything fits', () => {
+    writeFileSync(join(repo, 'DESIGN.md'), 'LAYOUT')
+    const { text, cut } = collectDesignRules(repo)
+    expect(text).toContain('LAYOUT')
+    expect(text).not.toContain('[truncated]')
+    expect(cut).toEqual([])
+  })
+
+  it('names sources dropped entirely', () => {
+    writeFileSync(join(repo, 'DESIGN.md'), 'LAYOUT')
+    const { text, cut } = collectDesignRules(repo, 'TOKENS'.length)
+    expect(text).toContain('TOKENS')
+    expect(text).not.toContain('VOICE')
+    expect(cut).toEqual(['.impeccable.md', '@theme (src/app/globals.css)', 'DESIGN.md'])
   })
 })
