@@ -39,3 +39,4 @@ Run this after a UI change, before saying the change is done.
 - Approving a flagged tile needs a note. If a finding is acceptable, say why in your report so the human can write it; do not write the note for them.
 - `spine diff` fails on `subtle` results: a faint color shift the per-pixel tolerance hid. Treat it as a real change.
 - A fixed-overlay warning usually means a cookie banner. Dismiss it with an `initScripts` localStorage entry or a `steps` click in the manifest, not by hiding it in CSS.
+- A warning about a fixed element that is a permanent bottom bar means content is hidden behind it. Set `capture.bottomBars` to `"page-end"` in the manifest; the baselines then need a new review.

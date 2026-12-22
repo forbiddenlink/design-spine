@@ -146,6 +146,7 @@ export function validateManifest(value: unknown, root?: string): Manifest {
       'deviceScaleFactor',
       'ariaSnapshots',
       'stress',
+      'bottomBars',
       'timeoutMs',
       'tileTimeoutMs',
       'accessibility',
@@ -160,6 +161,8 @@ export function validateManifest(value: unknown, root?: string): Manifest {
     ) {
       throw new Error('manifest capture.animations: expected allow or disabled')
     }
+    if (policy.bottomBars !== undefined && policy.bottomBars !== 'page-end')
+      throw new Error('manifest capture.bottomBars: expected page-end')
     if (policy.clock !== undefined) {
       string(policy.clock, 'capture.clock')
       if (!Number.isFinite(Date.parse(policy.clock)))

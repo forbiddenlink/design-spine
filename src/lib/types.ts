@@ -53,6 +53,8 @@ export interface CapturePolicy {
   ariaSnapshots?: boolean
   /** Add a generated stress-<kind> state to every route, copied from its ideal state. */
   stress?: StressKind[]
+  /** `page-end` moves a fixed full-width bottom bar to the end of a full-page screenshot. */
+  bottomBars?: 'page-end'
 }
 
 export interface RouteDef {

@@ -109,6 +109,15 @@ const server = createServer((_req, res) => {
       </script></body></html>`)
     return
   }
+  if (_req.url === '/tab-bar') {
+    // A phone tab bar over a long page. The blue field sits exactly where the bar is painted.
+    res.end(`<html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0">
+      <main style="height:2400px"><h1>Request</h1></main>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:64px;background:#00f"></div>
+      <nav aria-label="Tabs" style="position:fixed;bottom:0;left:50%;width:100%;translate:-50%;height:64px;background:#f00"></nav>
+    </body></html>`)
+    return
+  }
   if (_req.url === '/toast') {
     // A small fixed toast on a long page (#125): under the 15% viewport threshold, but painted
     // over product content in a full-page screenshot. The empty toast region has no size.
@@ -383,6 +392,42 @@ it('warns once about a small fixed toast that covers content in a full-page scre
     ])
     expect(isFlagged(tile)).toBe(false)
   }
+}, 60000)
+
+it('moves a fixed bottom bar to the page end when asked, so it hides nothing', async () => {
+  const shoot = async (capture?: { bottomBars: 'page-end' }) => {
+    const { run, dir } = await runCapture({
+      root,
+      baseUrl: base,
+      concurrency: 1,
+      manifest: {
+        baseUrl: base,
+        viewports: [390],
+        themes: { light: 'light', dark: 'dark', method: 'media', only: 'light' },
+        ...(capture ? { capture } : {}),
+        routes: [{ path: '/tab-bar', states: [{ name: 'ideal' }] }],
+      },
+    })
+    const tile = run.tiles[0] as Tile
+    expect(tile.error).toBeUndefined()
+    const png = PNG.sync.read(readFileSync(join(dir, tile.file)))
+    const rows = (r: number, g: number, b: number): number[] =>
+      Array.from({ length: png.height }, (_, y) => y).filter((y) => {
+        const i = (y * png.width + 195) * 4
+        return png.data[i] === r && png.data[i + 1] === g && png.data[i + 2] === b
+      })
+    return { tile, height: png.height, field: rows(0, 0, 255), bar: rows(255, 0, 0) }
+  }
+  const before = await shoot()
+  expect(before.field).toEqual([])
+  expect(before.tile.warnings?.join()).toContain('set capture.bottomBars to "page-end"')
+
+  const after = await shoot({ bottomBars: 'page-end' })
+  expect(after.field).toHaveLength(64)
+  expect(after.bar).toHaveLength(64)
+  expect(after.bar.at(-1)).toBe(after.height - 1)
+  expect(after.height).toBe(before.height)
+  expect(after.tile.warnings?.filter((w) => w.startsWith('Fixed')) ?? []).toEqual([])
 }, 60000)
 
 it('hides framework dev toolbars so dev and production captures match', async () => {

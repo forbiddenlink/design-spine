@@ -30,6 +30,7 @@ Source: `src/lib/capture.ts`, `src/lib/blank.ts` and `flags()` in `src/ui/review
 | Check | What triggers it | How it is detected |
 |---|---|---|
 | Covering overlay | A fixed or sticky layer covers 15% or more of the first viewport | Slim top headers (120 px or shorter, anchored at the top) are skipped. Up to 3 outermost layers are reported with a selector and opening text. Dismiss the layer with `initScripts` or a `steps` click. |
+| Fixed element over content | A smaller fixed element, such as a toast or a phone tab bar, is painted over the page in a full-page screenshot | Up to 3 are reported. Dismiss or mask a temporary one. For a permanent bottom bar, set `capture.bottomBars` to `"page-end"`. |
 | Clipped text | Text is wider than its `overflow: hidden` container by more than 4 px | Intentional clipping is skipped: screen-reader-only boxes, `text-overflow: ellipsis`, `.truncate` and line-clamp classes. Up to 10 are kept per screen. |
 | Assets did not settle | Fonts or images were still loading after 3 seconds | The capture continues with the content that was available. |
 

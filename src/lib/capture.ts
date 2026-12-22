@@ -394,7 +394,7 @@ function pseudoLocalize(): void {
 }
 
 /** Runs inside the page at the initial viewport: large fixed/sticky layers (cookie banners, chat widgets, modals). */
-function fixedOverlays(): string[] {
+function fixedOverlays(moveBottomBars: boolean): string[] {
   const vw = window.innerWidth
   const vh = window.innerHeight
   // Name the overlay so a reader can find it: selector, role or label, and its opening text.
@@ -409,7 +409,7 @@ function fixedOverlays(): string[] {
   const hits: { el: Element; r: DOMRect; pct: number; position: string }[] = []
   // Toasts, chat bubbles and corner badges: too small to cover the viewport, but a full-page
   // screenshot paints them once at their viewport position, over whatever content is there.
-  const small: { el: Element; pct: number }[] = []
+  const small: { el: Element; pct: number; bottomBar: boolean }[] = []
   for (const el of Array.from(document.body.querySelectorAll('*'))) {
     const cs = getComputedStyle(el)
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue
@@ -423,7 +423,11 @@ function fixedOverlays(): string[] {
     if (pct >= 0.15) hits.push({ el, r, pct, position: cs.position })
     // Sticky elements scroll with the page, so only fixed ones land on unrelated content.
     // Empty toast regions and visually hidden helpers have no paintable size.
-    else if (cs.position === 'fixed' && w >= 24 && h >= 16) small.push({ el, pct })
+    else if (cs.position === 'fixed' && w >= 24 && h >= 16) {
+      const bottomBar = r.width >= vw * 0.9 && Math.abs(vh - r.bottom) <= 8
+      if (bottomBar && moveBottomBars) el.setAttribute('data-spine-bottom-bar', '')
+      else small.push({ el, pct, bottomBar })
+    }
   }
   hits.sort((a, b) => b.pct - a.pct)
   // Report outermost layers only; a fixed child of a reported layer is the same overlay.
@@ -443,9 +447,24 @@ function fixedOverlays(): string[] {
       .slice(0, 3)
       .map(
         (h) =>
-          `Fixed element is painted over page content in full-page screenshots: ${sel(h.el)}. Dismiss it with initScripts or a steps click, or mask it.`,
+          `Fixed element is painted over page content in full-page screenshots: ${sel(h.el)}. ${h.bottomBar ? 'If it is a permanent bar, set capture.bottomBars to "page-end". Otherwise dismiss' : 'Dismiss'} it with initScripts or a steps click, or mask it.`,
       ),
   ]
+}
+
+/**
+ * Runs inside the page: shifts the bars fixedOverlays marked from the end of the first screen to
+ * the end of the page, where a visitor who scrolled down sees them.
+ */
+function moveBottomBarsToPageEnd(): void {
+  const distance = document.documentElement.scrollHeight - window.innerHeight
+  if (distance <= 0) return
+  for (const bar of Array.from(document.querySelectorAll<HTMLElement>('[data-spine-bottom-bar]'))) {
+    const { translate } = getComputedStyle(bar)
+    const [x = '0px', y = '0px'] = translate === 'none' ? [] : translate.split(' ')
+    bar.style.setProperty('transition', 'none', 'important')
+    bar.style.setProperty('translate', `${x} calc(${y} + ${distance}px)`, 'important')
+  }
 }
 
 /** A Next.js link prefetch (or RSC fetch) that Chromium cancelled; users never see it. */
@@ -781,7 +800,8 @@ async function captureTile(
         })
     if (job.state.stress === 'long-text') await page.evaluate(pseudoLocalize)
     await page.waitForTimeout(400)
-    const overlays = await page.evaluate(fixedOverlays)
+    const moveBottomBars = manifest.capture?.bottomBars === 'page-end'
+    const overlays = await page.evaluate(fixedOverlays, moveBottomBars)
     if (overlays.length) tile.warnings = [...(tile.warnings ?? []), ...overlays]
     await scrollThrough(page)
     if (!(await waitForCaptureAssets(page))) {
@@ -790,6 +810,7 @@ async function captureTile(
         'fonts or images did not settle within 3 seconds; captured available content',
       ]
     }
+    if (moveBottomBars) await page.evaluate(moveBottomBarsToPageEnd)
     stage = 'screenshot'
     const screenshot = (): Promise<Buffer> =>
       page.screenshot({
