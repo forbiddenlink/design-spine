@@ -31,6 +31,10 @@ inputs:
     description: Report changes hidden by the per-pixel color tolerance (such as a faint color shift) as "subtle" without failing the job.
     required: false
     default: "false"
+  max-region:
+    description: Fail a screen when one changed area holds more than this many changed pixels, whatever its share of the page. Empty uses the CLI default (30); "0" turns it off. Needs design-spine 0.10 or newer for "0".
+    required: false
+    default: ""
   github-token:
     description: Token used to post the comment.
     required: false
@@ -113,6 +117,7 @@ runs:
         SPINE_REQUIRE_BASELINES: ${{ inputs.require-baselines }}
         SPINE_ALLOW_NEW: ${{ inputs.allow-new }}
         SPINE_ALLOW_SUBTLE: ${{ inputs.allow-subtle }}
+        SPINE_MAX_REGION: ${{ inputs.max-region }}
         SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
         SPINE_REPORT_ARTIFACT: design-spine-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
         SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
@@ -125,6 +130,7 @@ runs:
         if [ "$SPINE_REQUIRE_BASELINES" = "true" ]; then args+=(--require-baselines); fi
         if [ "$SPINE_ALLOW_NEW" = "true" ]; then args+=(--allow-new); fi
         if [ "$SPINE_ALLOW_SUBTLE" = "true" ]; then args+=(--allow-subtle); fi
+        if [ -n "$SPINE_MAX_REGION" ]; then args+=(--max-region "$SPINE_MAX_REGION"); fi
         spine diff "${args[@]}"
     - name: Summarize capture-only run
       if: always() && inputs.capture-only == 'true' && steps.capture.outcome == 'success'
@@ -134,7 +140,8 @@ runs:
         SPINE_SUMMARY: ${{ steps.summary.outputs.path }}
         SPINE_NAME_SUFFIX: ${{ inputs.name-suffix }}
       run: |
-        run_id=$(cat .design-spine/latest.txt 2>/dev/null || true)
+        # `latest` is a symlink to the run; latest.txt exists only where symlinks do not work.
+        run_id=$(basename "$(readlink .design-spine/latest 2>/dev/null || cat .design-spine/latest.txt 2>/dev/null || true)")
         artifact="design-spine-run${SPINE_NAME_SUFFIX:+-$SPINE_NAME_SUFFIX}"
         {
           echo "## Design Spine: captured"

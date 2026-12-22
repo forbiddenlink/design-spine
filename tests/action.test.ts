@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -208,5 +208,61 @@ describe('action install step browser input', () => {
     expect(result.status).toBe(2)
     expect(result.stdout).toContain('::error::browser must be')
     expect(calls).toBe('')
+  })
+})
+
+describe('action summary for a capture-only run', () => {
+  const summarize = (prepare: (spineDir: string) => void): string => {
+    const cwd = mkdtempSync(join(root, 'capture-only-'))
+    mkdirSync(join(cwd, '.design-spine', 'runs', 'run-1'), { recursive: true })
+    prepare(join(cwd, '.design-spine'))
+    const summary = join(cwd, 'summary.md')
+    const result = spawnSync(
+      'bash',
+      ['-eo', 'pipefail', '-c', stepScript('Summarize capture-only run')],
+      {
+        cwd,
+        env: { ...process.env, SPINE_SUMMARY: summary, SPINE_NAME_SUFFIX: '' },
+        encoding: 'utf8',
+      },
+    )
+    expect(result.status, result.stderr).toBe(0)
+    return readFileSync(summary, 'utf8')
+  }
+
+  it('names the run from the symlink that capture writes', () => {
+    const text = summarize((dir) => symlinkSync(join('runs', 'run-1'), join(dir, 'latest')))
+    expect(text).toContain('spine review --run run-1\nspine approve --run run-1')
+  })
+  it('names the run from latest.txt where symlinks do not work', () => {
+    const text = summarize((dir) => writeFileSync(join(dir, 'latest.txt'), 'run-1\n'))
+    expect(text).toContain('spine review --run run-1\nspine approve --run run-1')
+  })
+  it('explains where to find the run when neither exists', () => {
+    expect(summarize(() => {})).toContain('spine review --run <id>')
+  })
+})
+
+describe('action comparison arguments', () => {
+  const args = (maxRegion: string): string => {
+    const log = join(mkdtempSync(join(root, 'compare-')), 'args')
+    const result = spawnSync(
+      'bash',
+      [
+        '-e',
+        '-c',
+        `spine() { printf '%s ' "$@" > "$LOG"; }\n${stepScript('Compare with approved baselines')}`,
+      ],
+      {
+        env: { ...process.env, LOG: log, SPINE_SUMMARY: 's.md', SPINE_MAX_REGION: maxRegion },
+        encoding: 'utf8',
+      },
+    )
+    expect(result.status, result.stderr).toBe(0)
+    return readFileSync(log, 'utf8')
+  }
+  it('passes max-region only when set, because an older pinned CLI may reject it', () => {
+    expect(args('')).not.toContain('--max-region')
+    expect(args('0')).toContain('--max-region 0')
   })
 })

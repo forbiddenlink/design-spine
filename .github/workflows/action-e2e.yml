@@ -55,3 +55,13 @@ jobs:
             --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- design-spine -->")))] | length')
           echo "design-spine comments by github-actions[bot]: $count"
           [ "$count" = "1" ] || { echo "expected exactly one sticky comment, got $count" >&2; exit 1; }
+      - name: Run the action without comparing
+        uses: ./
+        with:
+          working-directory: fixtures/demo-site
+          capture-only: "true"
+          name-suffix: capture-only
+      - name: Check that the capture-only summary names the run
+        run: |
+          run_id=$(basename "$(readlink fixtures/demo-site/.design-spine/latest)")
+          grep -F "spine review --run $run_id" "$RUNNER_TEMP"/design-spine-summary.*
