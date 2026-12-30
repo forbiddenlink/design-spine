@@ -37,8 +37,8 @@ describe('docker image', () => {
     expect(imageTag('1.63.0', '1.3.12')).not.toBe(imageTag('1.63.0'))
   })
   it('builds from the matching playwright image and copies bun in', () => {
-    expect(dockerfileText('1.63.0', '1.3.13')).toBe(
-      'FROM mcr.microsoft.com/playwright:v1.63.0-noble\nCOPY --from=oven/bun:1.3.13 /usr/local/bin/bun /usr/local/bin/bun\n',
+    expect(dockerfileText('1.63.0', '1.4.4')).toBe(
+      'FROM mcr.microsoft.com/playwright:v1.63.0-noble\nCOPY --from=oven/bun:1.4.4 /usr/local/bin/bun /usr/local/bin/bun\n',
     )
   })
   it('pins the same bun as package.json engines and action.yml', () => {

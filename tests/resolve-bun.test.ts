@@ -11,10 +11,10 @@ const fail = { status: null, error: new Error('ENOENT') }
 
 describe('satisfiesMinimum', () => {
   it('matches the runtime minimum in package.json', () => {
-    expect(satisfiesMinimum('1.3.13\n')).toBe(true)
-    expect(satisfiesMinimum('1.3.12')).toBe(false)
+    expect(satisfiesMinimum('1.4.4\n')).toBe(true)
+    expect(satisfiesMinimum('1.4.3')).toBe(false)
     expect(satisfiesMinimum('2.broken')).toBe(false)
-    expect(satisfiesMinimum('1.4.2')).toBe(true)
+    expect(satisfiesMinimum('1.5.0')).toBe(true)
     expect(satisfiesMinimum('2.0.0')).toBe(true)
     expect(satisfiesMinimum('1.2.9')).toBe(false)
     expect(satisfiesMinimum('')).toBe(false)
@@ -61,17 +61,17 @@ describe('bundledBunPath', () => {
 
 describe('resolveBun', () => {
   it('prefers a qualifying bun on PATH', () => {
-    const run = (command: string) => (command === 'bun' ? ok('1.3.13') : fail)
+    const run = (command: string) => (command === 'bun' ? ok('1.4.4') : fail)
     expect(resolveBun({ run, bundled: () => '/bundled/bun' })).toBe('bun')
   })
 
   it('falls back to the bundled binary when PATH has none', () => {
-    const run = (command: string) => (command === '/bundled/bun' ? ok('1.4.2') : fail)
+    const run = (command: string) => (command === '/bundled/bun' ? ok('1.5.0') : fail)
     expect(resolveBun({ run, bundled: () => '/bundled/bun' })).toBe('/bundled/bun')
   })
 
   it('falls back when the PATH bun is too old', () => {
-    const run = (command: string) => ok(command === 'bun' ? '1.3.12' : '1.4.2')
+    const run = (command: string) => ok(command === 'bun' ? '1.4.3' : '1.5.0')
     expect(resolveBun({ run, bundled: () => '/bundled/bun' })).toBe('/bundled/bun')
   })
 

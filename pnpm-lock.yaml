@@ -196,8 +196,8 @@ importers:
         specifier: 2.6.8
         version: 2.6.8
       '@types/bun':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@types/pngjs':
         specifier: 6.0.5
         version: 6.0.5
@@ -209,29 +209,29 @@ importers:
         version: 5.0.5(@types/node@26.6.3)(vite@8.4.2(@types/node@26.6.3))
     optionalDependencies:
       '@oven/bun-darwin-aarch64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-darwin-x64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-linux-aarch64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-linux-aarch64-musl':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-linux-x64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-linux-x64-musl':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-windows-aarch64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
       '@oven/bun-windows-x64':
-        specifier: 1.3.13
-        version: 1.3.13
+        specifier: 1.4.4
+        version: 1.4.4
 
 packages:
 
@@ -510,43 +510,47 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@oven/bun-darwin-aarch64@1.3.13':
-    resolution: {integrity: sha512-qAS6Hg8Q14ckfBuqJ2Zh7gBQSVSUHeibSq4OFqBTv6DzyJuxYlr0sdYQzmYmnbPxbqobekqUDTa/4XEaqRi7vg==}
+  '@oven/bun-darwin-aarch64@1.4.4':
+    resolution: {integrity: sha512-zW/hxwc8sJAILGwB5eTC4i48ouGXf0V4lrxmEOk3JIE6JkYVW1TZh1E2pIempqsezgW1sckTIIDudFON8bJ2Mw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oven/bun-darwin-x64@1.3.13':
-    resolution: {integrity: sha512-kGePeDD4IN4imo+H4uLjQGZLmvyYQg+nKr2P0nt4ksXXrWA4HE+mb0/TUPHfRI127DocXQpew+fvrHuHR5mpJQ==}
+  '@oven/bun-darwin-x64@1.4.4':
+    resolution: {integrity: sha512-oKGcxLsvh4oHjAo28nPm8c/xN0o/OmGyj1IHYc94vprkWsW2hNg2keEZt5f40cI5Hvu4jDlSRTR0UNpv1UIAxw==}
     cpu: [x64]
     os: [darwin]
 
-  '@oven/bun-linux-aarch64-musl@1.3.13':
-    resolution: {integrity: sha512-UV9EE18VE5aRhWtV2L6MTAGGn3slhJJ2OW/m+FJM15maHm0qf1V7TaZY0FovxhdQRvnklSiQ7Ntv0H5TUX4w0g==}
+  '@oven/bun-linux-aarch64-musl@1.4.4':
+    resolution: {integrity: sha512-QFd0P+mHJxbZFbUla4MgiE5OwxysHaUIYxL2pPNkpWtaI7v4ShOpr8OhBmsuyB0xn5rv/ZJnPsj2y8+bB9+g/A==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
-  '@oven/bun-linux-aarch64@1.3.13':
-    resolution: {integrity: sha512-NbLOJdr+RBFO1vFZ2YUFg4oVJ+2ua6zrwo4ZWRs0jKKcGJWtbY2wY5uz+i0PkwH6b9HYaYDgVTzE4ev06ncYZw==}
+  '@oven/bun-linux-aarch64@1.4.4':
+    resolution: {integrity: sha512-ZTVtpf9zmHSBVPX1sBwe5agGb/rN34yPGg/Hby8e2Ax2uCUA2URZKlZH7qLntK7qaFJCMXh9v0GWNYN2zINz1w==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
-  '@oven/bun-linux-x64-musl@1.3.13':
-    resolution: {integrity: sha512-+VHhE44kEjCXcTFHyc81zfTxL9+vzh9RqIh7gM1iWNhxpctD9kzntbUkP3UTFTwwNjoou1o8VRyxQafvc4OepA==}
+  '@oven/bun-linux-x64-musl@1.4.4':
+    resolution: {integrity: sha512-lEEjNOJJrbGZu2NVcPI4uXdILcpspezWkA8R/Jr0RCGhM6zQd0Y7JBIIKNAmbX59EeWpeEz7Q78iLbpcAUypUA==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
-  '@oven/bun-linux-x64@1.3.13':
-    resolution: {integrity: sha512-UwttIUXoe9fS+40OcjoaRHgZw+HCPFqBVWEXkXqAJ3W7wA0XPZrWsoMAD9sGh3TaLqrwdiMo5xPogwpXhOtVXA==}
+  '@oven/bun-linux-x64@1.4.4':
+    resolution: {integrity: sha512-CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
-  '@oven/bun-windows-aarch64@1.3.13':
-    resolution: {integrity: sha512-+EvdRWRCRg95Xea4M2lqSJFTjzQBTJDQTMlbG8bmwFkVTN16MdmSH7xhfxVQWUOyZBLEpIwuNFIlBBxVCwSUyQ==}
+  '@oven/bun-windows-aarch64@1.4.4':
+    resolution: {integrity: sha512-n0ep5ZRPCZY1+dqFJpnnRUZB1wy4GYU6At8RF+pyzySCLjkN9R4rFh2PtBHAgF/lg1vOl3/CeER3pDM+p40ATA==}
     cpu: [arm64]
     os: [win32]
 
-  '@oven/bun-windows-x64@1.3.13':
-    resolution: {integrity: sha512-vqDEFX63ZZQF3YstPSpPD+RxNm5AILPdUuuKpNwsj7ld4NjhdHUYkAmLXDtKNWt9JMRL10bop//W8faY/LV+RQ==}
+  '@oven/bun-windows-x64@1.4.4':
+    resolution: {integrity: sha512-a3LNctBVO8PjePsFZfwDleF2JXYf2BfQ1u/PLRnBDLnC2Riml+4+LgJpKj4xRGhB92KweGyQI5PXaTkP9qypMQ==}
     cpu: [x64]
     os: [win32]
 
@@ -684,8 +688,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@types/bun@1.3.13':
-    resolution: {integrity: sha512-9fqXWk5YIHGGnUau9TEi+qdlTYDAnOj+xLCmSTwXfAIqXr2x4tytJb43E9uCvt09zJURKXwAtkoH4nLQfzeTXw==}
+  '@types/bun@1.4.4':
+    resolution: {integrity: sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -867,8 +871,8 @@ packages:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
     engines: {node: '>=18'}
 
-  bun-types@1.3.13:
-    resolution: {integrity: sha512-QXKeHLlOLqQX9LgYaHJfzdBaV21T63HhFJnvuRCcjZiaUDpbs5ED1MgxbMra71CsryN/1dAoXuJJJwIv/2drVA==}
+  bun-types@1.4.4:
+    resolution: {integrity: sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ==}
 
   bytes@3.1.2:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
@@ -1621,7 +1625,6 @@ snapshots:
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
-    optional: true
 
   '@hono/node-server@2.1.8(hono@4.13.26)':
     dependencies:
@@ -1646,106 +1649,80 @@ snapshots:
   '@img/sharp-darwin-arm64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-darwin-arm64': 1.3.4
-    optional: true
 
   '@img/sharp-darwin-x64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-darwin-x64': 1.3.4
-    optional: true
 
   '@img/sharp-freebsd-wasm32@0.35.5':
     dependencies:
       '@img/sharp-wasm32': 0.35.5
-    optional: true
 
-  '@img/sharp-libvips-darwin-arm64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-darwin-arm64@1.3.4': {}
 
-  '@img/sharp-libvips-darwin-x64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-darwin-x64@1.3.4': {}
 
-  '@img/sharp-libvips-linux-arm64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-arm64@1.3.4': {}
 
-  '@img/sharp-libvips-linux-arm@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-arm@1.3.4': {}
 
-  '@img/sharp-libvips-linux-ppc64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-ppc64@1.3.4': {}
 
-  '@img/sharp-libvips-linux-riscv64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-riscv64@1.3.4': {}
 
-  '@img/sharp-libvips-linux-s390x@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-s390x@1.3.4': {}
 
-  '@img/sharp-libvips-linux-x64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linux-x64@1.3.4': {}
 
-  '@img/sharp-libvips-linuxmusl-arm64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linuxmusl-arm64@1.3.4': {}
 
-  '@img/sharp-libvips-linuxmusl-x64@1.3.4':
-    optional: true
+  '@img/sharp-libvips-linuxmusl-x64@1.3.4': {}
 
   '@img/sharp-linux-arm64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-arm64': 1.3.4
-    optional: true
 
   '@img/sharp-linux-arm@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-arm': 1.3.4
-    optional: true
 
   '@img/sharp-linux-ppc64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-ppc64': 1.3.4
-    optional: true
 
   '@img/sharp-linux-riscv64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-riscv64': 1.3.4
-    optional: true
 
   '@img/sharp-linux-s390x@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-s390x': 1.3.4
-    optional: true
 
   '@img/sharp-linux-x64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-x64': 1.3.4
-    optional: true
 
   '@img/sharp-linuxmusl-arm64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linuxmusl-arm64': 1.3.4
-    optional: true
 
   '@img/sharp-linuxmusl-x64@0.35.5':
     optionalDependencies:
       '@img/sharp-libvips-linuxmusl-x64': 1.3.4
-    optional: true
 
   '@img/sharp-wasm32@0.35.5':
     dependencies:
       '@emnapi/runtime': 1.11.3
-    optional: true
 
   '@img/sharp-webcontainers-wasm32@0.35.5':
     dependencies:
       '@img/sharp-wasm32': 0.35.5
-    optional: true
 
-  '@img/sharp-win32-arm64@0.35.5':
-    optional: true
+  '@img/sharp-win32-arm64@0.35.5': {}
 
-  '@img/sharp-win32-ia32@0.35.5':
-    optional: true
+  '@img/sharp-win32-ia32@0.35.5': {}
 
-  '@img/sharp-win32-x64@0.35.5':
-    optional: true
+  '@img/sharp-win32-x64@0.35.5': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 
@@ -1778,28 +1755,28 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@oven/bun-darwin-aarch64@1.3.13':
+  '@oven/bun-darwin-aarch64@1.4.4':
     optional: true
 
-  '@oven/bun-darwin-x64@1.3.13':
+  '@oven/bun-darwin-x64@1.4.4':
     optional: true
 
-  '@oven/bun-linux-aarch64-musl@1.3.13':
+  '@oven/bun-linux-aarch64-musl@1.4.4':
     optional: true
 
-  '@oven/bun-linux-aarch64@1.3.13':
+  '@oven/bun-linux-aarch64@1.4.4':
     optional: true
 
-  '@oven/bun-linux-x64-musl@1.3.13':
+  '@oven/bun-linux-x64-musl@1.4.4':
     optional: true
 
-  '@oven/bun-linux-x64@1.3.13':
+  '@oven/bun-linux-x64@1.4.4':
     optional: true
 
-  '@oven/bun-windows-aarch64@1.3.13':
+  '@oven/bun-windows-aarch64@1.4.4':
     optional: true
 
-  '@oven/bun-windows-x64@1.3.13':
+  '@oven/bun-windows-x64@1.4.4':
     optional: true
 
   '@oxc-project/types@0.161.0': {}
@@ -1876,9 +1853,9 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@types/bun@1.3.13':
+  '@types/bun@1.4.4':
     dependencies:
-      bun-types: 1.3.13
+      bun-types: 1.4.4
 
   '@types/chai@5.2.3':
     dependencies:
@@ -2004,9 +1981,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  bun-types@1.3.13:
+  bun-types@1.4.4:
     dependencies:
       '@types/node': 26.6.3
+      undici-types: 8.9.0
 
   bytes@3.1.2: {}
 
@@ -2583,8 +2561,7 @@ snapshots:
 
   toidentifier@1.0.1: {}
 
-  tslib@2.9.1:
-    optional: true
+  tslib@2.9.1: {}
 
   type-fest@0.20.2: {}
 

@@ -28,7 +28,7 @@ npx spine review
 npx spine approve
 ```
 
-Design Spine runs on Bun. The npm package bundles Bun 1.3.13 for macOS, Linux and Windows on x64 and arm64. On other platforms, install Bun 1.3.13 or newer yourself.
+Design Spine runs on Bun. The npm package bundles Bun 1.4.4 for macOS, Linux and Windows on x64 and arm64. On other platforms, install Bun 1.4.4 or newer yourself.
 
 ### What the import reads
 
