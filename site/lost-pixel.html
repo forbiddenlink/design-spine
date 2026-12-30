@@ -152,7 +152,7 @@ footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size:
       <li>You want a local review step and a CI gate, and you are fine reviewing screens in a browser on your own machine.</li>
       <li>Your app is a Next.js app, or at least a site that serves plain URLs. Route planning is built for Next.js, but the manifest works with any URL.</li>
     </ul>
-    <p class="prose">It does not fit you if your coverage comes from Storybook, Ladle, Histoire or custom shots. Design Spine does not import those and has no story-level capture.</p>
+    <p class="prose">It does not fit you if your coverage comes from Ladle, Histoire or custom shots. Design Spine does not import those. For Storybook, the import skips your shots, but <code>spine plan --storybook &lt;url&gt;</code> plans one capture per story.</p>
 
     <h2>Walkthrough</h2>
     <p class="prose">From the project root, where your Lost Pixel config lives:</p>
@@ -254,7 +254,7 @@ npx spine approve</code></pre>
 
     <h2>Honest differences</h2>
     <ul>
-      <li><b>Page shots only.</b> If most of your coverage is Storybook or custom shots, Design Spine will not replace it. Keep another tool for component-level checks.</li>
+      <li><b>Page shots only.</b> If most of your coverage is Ladle, Histoire or custom shots, Design Spine will not replace it. Keep another tool for component-level checks.</li>
       <li><b>Approval is a person, not a platform.</b> Review happens in a local browser UI, and approval is recorded in files you commit. There is no hosted dashboard, no shared review link and no per-reviewer accounts. The offline report is what you can share.</li>
       <li><b>Everything is local.</b> Screenshots are never uploaded. Nothing keeps your history for you: prune old runs with <code>spine prune</code> and keep baselines in git.</li>
       <li><b>More tiles than you had.</b> Each route is captured at every viewport and in both themes. Expect a larger first review, then small ones.</li>
