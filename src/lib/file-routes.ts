@@ -78,10 +78,9 @@ const PAGE_FILE: Record<Exclude<FileRouter, 'sveltekit'>, RegExp> = {
 const cleanSegment = (seg: string): string => seg.replace(/\[([^\]=]+)=[^\]]+\]/g, '[$1]')
 
 /** Directory or file names that never become a URL segment, or that hide a whole subtree. */
-function segmentFor(router: FileRouter, name: string): string | null | 'skip' {
+function segmentFor(name: string): string | null | 'skip' {
   if (/^\(.*\)$/.test(name)) return null // route group (SvelteKit, Nuxt)
   if (name.startsWith('_') || name.startsWith('.')) return 'skip' // private / Next special files
-  if (router === 'next-pages' && name === 'api') return 'skip'
   return cleanSegment(name)
 }
 
@@ -117,9 +116,11 @@ export function scanFileRoutes({ router, dir }: DetectedRouter): ScannedRoutes {
       (inheritedError || entries.some((e) => e === '+error.svelte' && isFile(join(current, e))))
     for (const e of entries) {
       const full = join(current, e)
+      // Only the root pages/api holds API routes; deeper down "api" is an ordinary page name.
+      if (router === 'next-pages' && current === dir && e.split('.')[0] === 'api') continue
       if (isRealDir(full)) {
         if (e === 'node_modules') continue
-        const seg = segmentFor(router, e)
+        const seg = segmentFor(e)
         if (seg === 'skip') continue
         // As with the App Router, a root +error.svelte is the catch-all boundary, so only `/`
         // gets the error todo from it.
@@ -141,7 +142,7 @@ export function scanFileRoutes({ router, dir }: DetectedRouter): ScannedRoutes {
         continue
       }
       if (segs.length === 0 && stem === '500') continue
-      const seg = segmentFor(router, stem)
+      const seg = segmentFor(stem)
       if (seg === 'skip' || seg === null) continue
       add(seg === 'index' ? segs : [...segs, seg], false)
     }

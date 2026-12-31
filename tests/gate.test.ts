@@ -215,3 +215,27 @@ describe('approval carried by an identical baseline', () => {
     ).toContain('one: pending review')
   })
 })
+
+describe('engine versions in the strict gate', () => {
+  const firefoxTile = { ...tile, browser: 'firefox' as const }
+  const reasons = (now: object, before: object) =>
+    evaluateGate(
+      { ...run, tiles: [firefoxTile], provenance: { ...provenance, ...now } },
+      review,
+      [{ id: 'one', result: 'ok' }],
+      { one: { provenance: { ...provenance, ...before }, recipeHash: 'a'.repeat(64) } },
+    )
+  const both = { browser: '140', engines: { chromium: '140', firefox: '142' } }
+
+  it('passes the same Firefox after the browser selection changed', () => {
+    expect(reasons({ browser: '142', engines: { firefox: '142' } }, both)).toEqual([])
+  })
+  it('ignores an upgrade of another engine', () => {
+    const upgraded = { browser: '141', engines: { chromium: '141', firefox: '142' } }
+    expect(reasons(upgraded, both)).toEqual([])
+  })
+  it('still fails a different or unrecorded Firefox', () => {
+    expect(reasons({ browser: '143', engines: { firefox: '143' } }, both)).toHaveLength(1)
+    expect(reasons({ browser: '142', engines: { firefox: '142' } }, {})).toHaveLength(1)
+  })
+})

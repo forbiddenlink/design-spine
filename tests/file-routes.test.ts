@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { detectFileRouter, scanFileRoutes } from '../src/lib/file-routes.ts'
 
@@ -105,5 +105,21 @@ describe('scanFileRoutes', () => {
     expect(result.static).toEqual(['/', '/404', '/pricing'])
     expect(result.dynamic).toEqual(['/users/[id]'])
     expect(result.notFound).toBe(false)
+  })
+})
+
+describe('Pages Router api folders', () => {
+  it('skips only the root pages/api', () => {
+    const root = mkdtempSync(join(tmpdir(), 'spine-api-pages-'))
+    try {
+      for (const file of ['api/health.ts', 'docs/api.tsx', 'docs/api/auth.tsx', 'index.tsx']) {
+        mkdirSync(dirname(join(root, 'pages', file)), { recursive: true })
+        writeFileSync(join(root, 'pages', file), '')
+      }
+      const found = scanFileRoutes({ router: 'next-pages', dir: join(root, 'pages') })
+      expect(found.static).toEqual(['/', '/docs/api', '/docs/api/auth'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

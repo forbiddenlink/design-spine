@@ -81,6 +81,7 @@ runs:
         SPINE_VERSION: ${{ inputs.version }}
         SPINE_DOCKER: ${{ inputs.docker }}
         SPINE_BROWSER: ${{ inputs.browser }}
+        SPINE_DIR: ${{ inputs.working-directory }}
       run: |
         # No lockfile applies to a global install, so skip lifecycle scripts: a compromised
         # transitive dependency would otherwise run with the job's token in scope.
@@ -91,10 +92,24 @@ runs:
         fi
         npm install -g --ignore-scripts "design-spine@$SPINE_VERSION"
         # The docker image ships every engine; only a native capture needs them installed here.
-        # With no browser input the manifest decides, so a manifest that names more than Chromium
-        # needs the input set for a native capture.
+        # With no browser input the manifest decides, so install what it names. A manifest that
+        # cannot be read gets Chromium, and the capture step reports what is wrong with it.
         if [ "$SPINE_DOCKER" != "true" ]; then
-          BROWSERS="${SPINE_BROWSER:-chromium}"
+          BROWSERS="$SPINE_BROWSER"
+          if [ -z "$BROWSERS" ]; then
+            BROWSERS=$(node -e '
+              let names
+              try {
+                names = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).browsers
+              } catch {}
+              if (!Array.isArray(names) || !names.length) names = ["chromium"]
+              if (!names.every((n) => ["chromium", "firefox", "webkit"].includes(n))) process.exit(1)
+              console.log(names.join(","))
+            ' "${SPINE_DIR:-.}/design-spine.json") || {
+              echo "::error::browsers in design-spine.json must list chromium, firefox or webkit"
+              exit 2
+            }
+          fi
           IFS=, read -r -a ENGINES <<< "$BROWSERS"
           "$(npm root -g)/design-spine/node_modules/.bin/playwright" install --with-deps "${ENGINES[@]}"
         fi

@@ -221,7 +221,7 @@ export function* comparisonSteps(
         provenance:
           !run.provenance || !baselineMeta?.provenance
             ? 'unknown'
-            : compatibleProvenance(run.provenance, baselineMeta.provenance)
+            : compatibleProvenance(run.provenance, baselineMeta.provenance, tile.browser)
               ? 'compatible'
               : 'incompatible',
       }

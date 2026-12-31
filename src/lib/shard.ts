@@ -1,5 +1,6 @@
-import { cpSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { ariaFileFor } from './aria.ts'
 import { carryReview } from './review.ts'
 import { createRunDirectory, type loadReview, loadRun, setLatest, writeJson } from './runs.ts'
 import type { CoverageEntry, Provenance, RunRecord, ShardInfo, Tile } from './types.ts'
@@ -89,10 +90,21 @@ export function mergeShards(
     }
   })
   const [first] = runs as [RunRecord, ...RunRecord[]]
-  const planned = (r: RunRecord): string => JSON.stringify(r.coverage?.map((c) => c.id))
+  // What each shard set out to cover, ignoring which shard did it. A --routes filter shows here.
+  const inPlan = (c: CoverageEntry): boolean =>
+    c.outcome === 'captured' || c.outcome === 'failed' || c.reason === OTHER_SHARD
+  const planned = (r: RunRecord): string =>
+    JSON.stringify(
+      r.coverage?.map((c) => (inPlan(c) ? [c.id] : [c.id, c.outcome, c.reason ?? null])),
+    )
   if (runs.some((r) => planned(r) !== planned(first)))
     throw new Error(
       'Shards planned different tiles; capture every shard with the same --routes and manifest.',
+    )
+  const orphans = first.coverage?.filter((c) => inPlan(c) && !owner.has(c.id)) ?? []
+  if (orphans.length)
+    throw new Error(
+      `No shard captured ${orphans.map((c) => c.id).join(', ')}; capture every shard with the same --routes and manifest.`,
     )
   // Unsharded capture lists tiles in planned order; keep that so the merged run is identical.
   const order = new Map(first.coverage?.map((c, i) => [c.id, i]))
@@ -105,10 +117,12 @@ export function mergeShards(
   const startedAt = new Date()
   const dir = createRunDirectory(root, startedAt)
   const id = basename(dir)
-  for (const d of dirs)
-    for (const name of readdirSync(d))
-      if (!['run.json', 'review.json', 'critique.json'].includes(name))
-        cpSync(join(d, name), join(dir, name), { recursive: true })
+  // Only the evidence: a shard's own comparison would describe that shard alone.
+  for (const tile of tiles) {
+    const from = dirs[owner.get(tile.id) as number] as string
+    for (const name of [tile.file, ariaFileFor(tile.file)])
+      if (existsSync(join(from, name))) cpSync(join(from, name), join(dir, name))
+  }
   const run: RunRecord = {
     ...first,
     id,

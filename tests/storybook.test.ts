@@ -196,3 +196,23 @@ describe('plan --storybook, then capture', () => {
     expect(requested.some((r) => r.includes('button--docs'))).toBe(false)
   }, 60000)
 })
+
+describe('a story whose first child is hidden', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spine-storybook-hidden-'))
+  const server = createServer((_req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end('<div id="storybook-root"><input type="hidden"><p>story</p></div>')
+  })
+  afterAll(async () => {
+    await new Promise<void>((done) => server.close(() => done()))
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('is ready once a later child is visible', async () => {
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const manifest = validateManifest(storybookManifest(base, ['a--one']))
+    const result = await runCapture({ root: dir, baseUrl: base, concurrency: 2, manifest })
+    for (const tile of result.run.tiles) expect(tile.error).toBeUndefined()
+  }, 60000)
+})

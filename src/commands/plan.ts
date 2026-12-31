@@ -235,6 +235,10 @@ export async function planAction(raw: PlanOptions): Promise<void> {
     const out = resolve(root, o.out)
     if (existsSync(out) && !o.force) throw new Error(`${o.out} exists. Pass --force to overwrite.`)
     const manifest = draftManifest(scanned, o.base, o.allStates)
+    if (!manifest.routes.length)
+      throw new Error(
+        `No routes to write, so ${o.out} was not changed.${leftOut ? ' --static-only left out every route. Run plan without it and fill in params.' : ''}`,
+      )
     // localStorage "theme" is the next-themes default. Without next-themes there is no known
     // storage key, so follow the OS setting (#126: three of three demo apps needed media).
     const themeMethod = isNext && hasDependency('next-themes') ? 'localStorage' : 'media'

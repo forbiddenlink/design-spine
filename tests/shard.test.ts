@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -166,6 +174,49 @@ describe('mergeShards refusals', () => {
     ]
     const { dir } = mergeShards(root, dirs, { id: 'previous', tiles: [], review: { tiles: {} } })
     expect(existsSync(join(dir, 'review.json'))).toBe(false)
+  })
+
+  it('refuses shards captured with different --routes', () => {
+    setup()
+    const narrowed = coverage.map((c) =>
+      c.id === 'b'
+        ? { ...c, outcome: 'filtered' as const, reason: 'Outside selected routes' }
+        : { ...c, outcome: 'filtered' as const, reason: 'Captured by another shard' },
+    )
+    const dirs = [
+      shardRun('x', { index: 1, total: 2 }, 'a'),
+      shardRun('y', { index: 2, total: 2 }, 'b', { tiles: [], coverage: narrowed }),
+    ]
+    expect(() => mergeShards(root, dirs)).toThrow(/planned different tiles/)
+  })
+
+  it('refuses a tile that every shard left to another', () => {
+    setup()
+    const dirs = [
+      shardRun('x', { index: 1, total: 2 }, 'a'),
+      shardRun('y', { index: 2, total: 2 }, 'b', {
+        tiles: [],
+        coverage: coverage.map((c) => ({
+          ...c,
+          outcome: 'filtered' as const,
+          reason: 'Captured by another shard',
+        })),
+      }),
+    ]
+    expect(() => mergeShards(root, dirs)).toThrow(/No shard captured b/)
+  })
+
+  it('copies screenshots and snapshots, never a shard comparison', () => {
+    setup()
+    const dirs = [
+      shardRun('s1', { index: 1, total: 2 }, 'a'),
+      shardRun('s2', { index: 2, total: 2 }, 'b'),
+    ]
+    writeFileSync(join(dirs[0] as string, 'a.aria.yml'), '- main')
+    writeFileSync(join(dirs[0] as string, 'diff.json'), '{}')
+    mkdirSync(join(dirs[0] as string, 'diff'))
+    const { dir } = mergeShards(root, dirs)
+    expect(readdirSync(dir).sort()).toEqual(['a.aria.yml', 'a.png', 'b.png', 'run.json'])
   })
 
   it('refuses a missing shard', () => {
