@@ -178,3 +178,18 @@ describe('the default limit on one changed area', () => {
     expect(of(withBlock(0, 50, 1, 60), withBlock(0, 53, 1, 60))).toBe('changed')
   })
 })
+
+describe('one-pixel movement allowance', () => {
+  it('does not take a red and a blue line for a moved black one', () => {
+    const a = solid(400, 900, 255)
+    const b = solid(400, 900, 255)
+    for (let y = 0; y < 100; y++) {
+      a.data.set([0, 0, 0, 255], (y * 400 + 200) * 4)
+      b.data.set([255, 0, 0, 255], (y * 400 + 200) * 4)
+      b.data.set([0, 0, 255, 255], (y * 400 + 201) * 4)
+    }
+    const result = compareImages(a, b, 0.002)
+    expect(result.exceeds).toBe(false)
+    expect(result.largestRegion).toBeGreaterThanOrEqual(100)
+  })
+})

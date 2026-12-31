@@ -47,7 +47,11 @@ function countExact(a: Uint8Array, b: Uint8Array): number {
 const isChanged = (diff: PNG, i: number): boolean =>
   diff.data[i] === 255 && diff.data[i + 1] === 0 && diff.data[i + 2] === 0
 
-/** Whether the pixel's color lies within the colors around the same spot in the other image. */
+/**
+ * Whether the pixel is one of the colors around the same spot in the other image, or a blend of
+ * two of them. All channels are matched together: separate ranges would let black pass between a
+ * red pixel and a blue one.
+ */
 function hasNearbyMatch(
   from: Uint8Array,
   to: Uint8Array,
@@ -57,20 +61,29 @@ function hasNearbyMatch(
   y: number,
   tolerance: number,
 ): boolean {
+  const near: number[] = []
+  for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++)
+    for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++)
+      near.push((ny * width + nx) * 4)
   const i = (y * width + x) * 4
-  for (let channel = 0; channel < 4; channel++) {
-    let low = 255
-    let high = 0
-    for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++)
-      for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
-        const value = to[(ny * width + nx) * 4 + channel] ?? 0
-        if (value < low) low = value
-        if (value > high) high = value
+  return near.some((a, at) =>
+    near.slice(at).some((b) => {
+      let dot = 0
+      let length = 0
+      for (let c = 0; c < 4; c++) {
+        const step = (to[b + c] ?? 0) - (to[a + c] ?? 0)
+        dot += ((from[i + c] ?? 0) - (to[a + c] ?? 0)) * step
+        length += step * step
       }
-    const value = from[i + channel] ?? 0
-    if (value < low - tolerance || value > high + tolerance) return false
-  }
-  return true
+      // How far along the way from a to b the closest blend lies.
+      const t = length ? Math.min(1, Math.max(0, dot / length)) : 0
+      for (let c = 0; c < 4; c++) {
+        const blend = (to[a + c] ?? 0) * (1 - t) + (to[b + c] ?? 0) * t
+        if (Math.abs((from[i + c] ?? 0) - blend) > tolerance) return false
+      }
+      return true
+    }),
+  )
 }
 
 /**

@@ -215,11 +215,12 @@ describe('action install step browser input', () => {
       mode: 0o755,
     },
   )
-  const run = (browser: string) => {
+  const run = (browser: string, dir = fake) => {
     rmSync(log, { force: true })
     const result = spawnSync('bash', ['-e', '-c', script], {
       env: {
         ...process.env,
+        SPINE_DIR: dir,
         PATH: `${bin}:${process.env.PATH}`,
         SPINE_VERSION: '0.9.0',
         SPINE_DOCKER: 'false',
@@ -238,6 +239,30 @@ describe('action install step browser input', () => {
     const { result, calls } = run('firefox,webkit')
     expect(result.status).toBe(0)
     expect(calls).toContain('pw [--with-deps]\npw [firefox]\npw [webkit]\n')
+  })
+
+  const project = (manifest: string): string => {
+    const dir = mkdtempSync(join(root, 'manifest-'))
+    writeFileSync(join(dir, 'design-spine.json'), manifest)
+    return dir
+  }
+
+  it('installs the engines the manifest names when the input is empty', () => {
+    const dir = project(JSON.stringify({ browsers: ['firefox', 'webkit'] }))
+    const { result, calls } = run('', dir)
+    expect(result.status).toBe(0)
+    expect(calls).toContain('pw [--with-deps]\npw [firefox]\npw [webkit]\n')
+  })
+
+  it('installs Chromium when the manifest names no engines or cannot be read', () => {
+    for (const dir of [project('{}'), project('not json'), join(root, 'missing')])
+      expect(run('', dir).calls).toContain('pw [--with-deps]\npw [chromium]\n')
+  })
+
+  it('rejects an unknown engine in the manifest before installing browsers', () => {
+    const { result, calls } = run('', project(JSON.stringify({ browsers: ['chromium', '--x'] })))
+    expect(result.status).toBe(2)
+    expect(calls).not.toContain('pw [')
   })
 
   it('rejects a browser value that is not an engine list before installing anything', () => {

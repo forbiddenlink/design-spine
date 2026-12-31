@@ -8,7 +8,8 @@ export const STORYBOOK_ROUTE = '/iframe.html'
 /** Opts a story out of capture. Storybook keeps this tag in the index for every story that has it. */
 export const SKIP_TAG = 'skip-design-spine'
 // Storybook 7+ renders into #storybook-root, 6 into #root. A child means the story rendered.
-const READY = '#storybook-root > *, #root > *'
+// Visible children only: a story may render a <style> or hidden input first.
+const READY = '#storybook-root > *:visible, #root > *:visible'
 
 interface IndexEntry {
   id?: unknown

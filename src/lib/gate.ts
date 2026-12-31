@@ -2,14 +2,21 @@ import type { BrowserName } from './names.ts'
 import { baselineFindings } from './runs.ts'
 import type { BaselineEntry, Provenance, ReviewFile, RunRecord, Tile } from './types.ts'
 
-export function compatibleProvenance(a?: Provenance, b?: Provenance): boolean {
+/** Version of one engine. Runs without `engines` were Chromium only, recorded as `browser`. */
+const engineVersion = (p: Provenance, name: BrowserName): string | undefined =>
+  p.engines ? p.engines[name] : name === 'chromium' ? p.browser : undefined
+
+/** Whether a tile from this engine can be compared: other engines in either run do not matter. */
+export function compatibleProvenance(
+  a?: Provenance,
+  b?: Provenance,
+  browser: BrowserName = 'chromium',
+): boolean {
   return (
     !!a &&
     !!b &&
-    a.browser === b.browser &&
-    Object.entries(a.engines ?? {}).every(
-      ([name, v]) => !b.engines?.[name as BrowserName] || b.engines[name as BrowserName] === v,
-    ) &&
+    !!engineVersion(a, browser) &&
+    engineVersion(a, browser) === engineVersion(b, browser) &&
     a.platform === b.platform &&
     JSON.stringify(Object.entries(a.policy).sort()) ===
       JSON.stringify(Object.entries(b.policy).sort())
@@ -75,7 +82,7 @@ export function evaluateGate(
     if (result !== 'ok') reasons.push(`${tile.id}: ${result ?? 'comparison missing'}`)
     if (!tile.recipeHash || tile.recipeHash !== baselines[tile.id]?.recipeHash)
       reasons.push(`${tile.id}: capture recipe unknown or differs from baseline`)
-    if (!compatibleProvenance(run.provenance, baselines[tile.id]?.provenance)) {
+    if (!compatibleProvenance(run.provenance, baselines[tile.id]?.provenance, tile.browser)) {
       reasons.push(`${tile.id}: baseline provenance unknown or incompatible`)
     }
   }
