@@ -156,7 +156,7 @@ footer { padding: 28px 0 40px; line-height: 24px; color: var(--grey); font-size:
 
     <h2>Walkthrough</h2>
     <p class="prose">From the project root, where your Lost Pixel config lives:</p>
-    <pre><code>npx spine import lost-pixel
+    <pre tabindex="0"><code>npx spine import lost-pixel
 npx spine doctor
 npx spine capture --start "npm run start"
 npx spine review
@@ -207,7 +207,7 @@ npx spine approve</code></pre>
     </ol>
 
     <h2>Config mapping</h2>
-    <div class="table-scroll"><table><thead><tr><th>Lost Pixel option</th><th>Design Spine equivalent</th><th>Imported?</th></tr></thead><tbody>
+    <div class="table-scroll" role="region" aria-label="Comparison table" tabindex="0"><table><thead><tr><th>Lost Pixel option</th><th>Design Spine equivalent</th><th>Imported?</th></tr></thead><tbody>
 <tr><td><code>pageShots.pages[].path</code></td><td>Route path, with a ?query moved to the state's query</td><td>Yes</td></tr>
 <tr><td><code>pageShots.pages[].name</code></td><td>State name, or ideal when the page is alone on its path</td><td>Yes</td></tr>
 <tr><td><code>pageShots.baseUrl</code></td><td>baseUrl in design-spine.json, or spine capture --base</td><td>Yes</td></tr>
@@ -236,11 +236,11 @@ npx spine approve</code></pre>
 
     <h2>CI: swap the action</h2>
     <p class="prose">Replace your Lost Pixel step with the Design Spine action. Keep the step that starts your app. Before, roughly:</p>
-    <pre><code>- uses: lost-pixel/lost-pixel@v3.22.0
+    <pre tabindex="0"><code>- uses: lost-pixel/lost-pixel@v3.22.0
   env:
     LOST_PIXEL_API_KEY: ${{ secrets.LOST_PIXEL_API_KEY }}</code></pre>
     <p class="prose">After:</p>
-    <pre><code>- run: npm run build &amp;&amp; (npm start &amp;) &amp;&amp; npx wait-on http://localhost:3000
+    <pre tabindex="0"><code>- run: npm run build &amp;&amp; (npm start &amp;) &amp;&amp; npx wait-on http://localhost:3000
 - uses: forbiddenlink/design-spine@v0.10.0
   with:
     base-url: http://localhost:3000</code></pre>
