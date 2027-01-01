@@ -1,12 +1,12 @@
-// Finds a Bun >= 1.4.4: one on PATH first, else the binary from the bundled @oven/bun-<platform> package.
+// Finds a Bun >= 1.5.0: one on PATH first, else the binary from the bundled @oven/bun-<platform> package.
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
 export const MIN_MAJOR = 1
-export const MIN_MINOR = 4
-const MIN_PATCH = 4
+export const MIN_MINOR = 5
+const MIN_PATCH = 0
 
 export function satisfiesMinimum(versionText) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/.exec(String(versionText).trim())

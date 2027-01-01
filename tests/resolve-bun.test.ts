@@ -11,10 +11,10 @@ const fail = { status: null, error: new Error('ENOENT') }
 
 describe('satisfiesMinimum', () => {
   it('matches the runtime minimum in package.json', () => {
-    expect(satisfiesMinimum('1.4.4\n')).toBe(true)
-    expect(satisfiesMinimum('1.4.3')).toBe(false)
+    expect(satisfiesMinimum('1.5.0\n')).toBe(true)
+    expect(satisfiesMinimum('1.4.9')).toBe(false)
     expect(satisfiesMinimum('2.broken')).toBe(false)
-    expect(satisfiesMinimum('1.5.0')).toBe(true)
+    expect(satisfiesMinimum('1.6.0')).toBe(true)
     expect(satisfiesMinimum('2.0.0')).toBe(true)
     expect(satisfiesMinimum('1.2.9')).toBe(false)
     expect(satisfiesMinimum('')).toBe(false)
@@ -61,7 +61,7 @@ describe('bundledBunPath', () => {
 
 describe('resolveBun', () => {
   it('prefers a qualifying bun on PATH', () => {
-    const run = (command: string) => (command === 'bun' ? ok('1.4.4') : fail)
+    const run = (command: string) => (command === 'bun' ? ok('1.5.0') : fail)
     expect(resolveBun({ run, bundled: () => '/bundled/bun' })).toBe('bun')
   })
 
