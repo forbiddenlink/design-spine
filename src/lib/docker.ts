@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { sha256 } from './hash.ts'
 
 // Matches package.json engines.bun and the pin in action.yml; a test keeps them in step.
-export const DOCKER_BUN_VERSION = '1.4.4'
+export const DOCKER_BUN_VERSION = '1.5.0'
 // GitHub's ubuntu-latest is x64, so captures must be too, even on Apple silicon.
 export const DOCKER_PLATFORM = 'linux/amd64'
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
