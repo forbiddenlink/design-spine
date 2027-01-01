@@ -1,7 +1,7 @@
 # Design Spine usage
 
 Run from the root of the repo you are gating. State lives in `.design-spine/`.
-Invoke as `bun <path-to-design-spine>/src/cli.ts <cmd>`, or run `pnpm link --global` in the design-spine checkout to get the `spine` bin. The CLI runs on Bun 1.4.4+. The npm package bundles Bun 1.4.4 and prefers a qualifying `bun` on your PATH, so you install Bun yourself only when running from a checkout.
+Invoke as `bun <path-to-design-spine>/src/cli.ts <cmd>`, or run `pnpm link --global` in the design-spine checkout to get the `spine` bin. The CLI runs on Bun 1.5.0+. The npm package bundles Bun 1.5.0 and prefers a qualifying `bun` on your PATH, so you install Bun yourself only when running from a checkout.
 
 ## Flow
 
@@ -257,7 +257,7 @@ An absent review file starts an empty review. A damaged review file does not: lo
 
 ## Start and verify locally
 
-Development is pinned to Node 22.23.4 (`.node-version`) and pnpm 12.6.0; the CLI runs with Bun (verified with 1.4.4). Run `pnpm install --frozen-lockfile`, then `pnpm exec playwright install chromium firefox webkit` (the browser tests need all three). Install browsers separately from the compiled CLI. `pnpm build` writes `dist/spine`; the `dist` directory is ignored. These commands were tested on macOS arm64; other platforms still need verification.
+Development is pinned to Node 22.23.4 (`.node-version`) and pnpm 12.6.0; the CLI runs with Bun (verified with 1.5.0). Run `pnpm install --frozen-lockfile`, then `pnpm exec playwright install chromium firefox webkit` (the browser tests need all three). Install browsers separately from the compiled CLI. `pnpm build` writes `dist/spine`; the `dist` directory is ignored. These commands were tested on macOS arm64; other platforms still need verification.
 
 For a first project, run `plan`, fill the route parameters, then run `doctor`. `setup` is guidance for a human: it is never executed. Remove `todo` only when an executable state is ready. Use `exclude` with a written reason for a deliberate omission. A route filter is a partial capture, not an intentional manifest exclusion.
 
